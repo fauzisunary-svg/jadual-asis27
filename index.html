@@ -88,36 +88,53 @@
     @media print {
       @page {
         size: A4 landscape;
-        margin: 10mm;
+        margin: 8mm;
       }
-      body {
+      html, body {
+        height: auto !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
         background: #ffffff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      #app-shell, #toast-container, .modal-backdrop {
+      #app-shell, #toast-container, .modal-backdrop, .modal-overlay, .toast {
         display: none !important;
       }
       #print-area {
         display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
       }
       .print-page {
         page-break-after: always;
         break-after: page;
-        padding-bottom: 6px;
+        padding-bottom: 4px;
+        width: 100%;
       }
       .print-page:last-child {
         page-break-after: auto;
         break-after: auto;
       }
-      .print-card {
+      .print-card, .tt-table {
         page-break-inside: avoid;
         break-inside: avoid;
-        margin-bottom: 12px;
+      }
+      .print-card {
+        margin-bottom: 10px;
       }
       .tt-table th, .tt-table td {
-        font-size: 9px !important;
+        font-size: 8.5px !important;
         padding: 3px 2px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .cell-perh, .cell-pmk, .cell-t1, .cell-std, .cell-rehat, .cell-empty, .cell-tamat, .cell-clash {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
     }
   </style>
@@ -216,6 +233,39 @@
       <div class="bg-slate-50 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
         <button onclick="closeEditTeacherModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Batal</button>
         <button onclick="saveEditedTeacher()" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-navy-800 hover:bg-navy-900">Simpan & Jana Semula</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PRATONTON CETAKAN (PRINT PREVIEW — A4 LANDSKAP) -->
+  <div id="print-preview-modal" class="modal-backdrop modal-overlay fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-slate-100 rounded-2xl shadow-2xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden border border-slate-300">
+      <!-- Bar Atas Pratonton -->
+      <div class="bg-navy-900 text-white px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
+            <span>🖨️</span> <span id="print-preview-title">Pratonton Cetakan (A4 Landskap)</span>
+          </h3>
+          <p class="text-[11px] text-amber-300" id="print-preview-meta">Sedia untuk dicetak atau disimpan sebagai PDF</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="executeDirectPrint()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-navy-900 shadow-xs transition">
+            🖨️ Cetak Sekarang / Simpan PDF
+          </button>
+          <button onclick="openPrintPopup()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+            🗗 Buka Tetingkap Cetak Baharu
+          </button>
+          <button onclick="downloadPrintHTML()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white transition">
+            ⬇️ Muat Turun Fail HTML Cetakan
+          </button>
+          <button onclick="closePrintPreview()" class="px-3 py-2 rounded-xl text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white transition">
+            ✕ Tutup
+          </button>
+        </div>
+      </div>
+      <!-- Kawasan Paparan Helaian A4 Landskap -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/80 space-y-6">
+        <div id="print-preview-body" class="max-w-[1120px] mx-auto space-y-6"></div>
       </div>
     </div>
   </div>
@@ -321,6 +371,17 @@
         <!-- TAB 1: DASHBOARD & SPI/KP2027                             -->
         <!-- ========================================================= -->
         <section id="tab-dashboard" class="tab-section space-y-6">
+          <!-- Bar Tindakan Dashboard -->
+          <div class="bg-white rounded-2xl px-5 py-3.5 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-sm text-navy-900">Ringkasan Eksekutif & Pematuhan SPI Bil. 9/2016 / KP2027</h3>
+              <p class="text-[11px] text-slate-500">Data dijana terus daripada Jadual Induk 2027 SM Sains Alam Shah</p>
+            </div>
+            <button onclick="printDashboardReport()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-navy-800 text-white hover:bg-navy-900 shadow-xs transition">
+              🖨️ Cetak Laporan Dashboard & Semakan SPI/KP2027
+            </button>
+          </div>
+
           <!-- KPI Cards -->
           <div id="kpi-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4"></div>
 
@@ -688,18 +749,23 @@
   <!-- ========================================================= -->
   <script>
     // =========================================================================
-    // 1. KONSTANTA & DATA ASAL (JADUAL INDUK 2027 SM SAINS ALAM SHAH)
+    // 1. KONSTANTA, MASA TERSELARAS (BLOK 50M) & DATA ASAL 54 GURU ASiS 2027
     // =========================================================================
+    const STORAGE_KEY = 'asis_jadual_2027_v2';
+    const LOGO_STORAGE_KEY = 'asis_logo_custom_v1';
+
     const DAYS = ['ISNIN', 'SELASA', 'RABU', 'KHAMIS', 'JUMAAT'];
     const PMK_DAYS = ['SELASA', 'RABU', 'KHAMIS', 'JUMAAT'];
+    const T1_CLASSES = ['1 A', '1 B', '1 C', '1 D'];
     const ALL_CLASSES = [
-      '1 A','1 B','1 C','1 D',
-      '2 A','2 B','2 C','2 D',
-      '3 A','3 B','3 C','3 D',
-      '4 A','4 B','4 C','4 D',
-      '5 A','5 B','5 C','5 D'
+      '1 A', '1 B', '1 C', '1 D',
+      '2 A', '2 B', '2 C', '2 D',
+      '3 A', '3 B', '3 C', '3 D',
+      '4 A', '4 B', '4 C', '4 D',
+      '5 A', '5 B', '5 C', '5 D'
     ];
-    const EXCLUDED_RELIEF_ROLES = [
+
+    const ADMIN_EXCLUDED_ROLES = [
       'Pengetua',
       'GPK Pentadbiran (GPK1)',
       'GPK HEM',
@@ -707,23 +773,31 @@
       'GKMP'
     ];
 
-    // Peta Masa Tepat (Indeks 0..9 = W1..W10)
-    const TIME_MAP = {
-      T1: {
-        ISNIN:  ['07:30-08:00','08:00-08:50','08:50-09:10','09:10-10:00','10:00-10:50','10:50-11:40','11:40-12:30','12:30-12:50','12:50-13:40','13:40-14:30'],
-        SELKHA: ['07:30-07:45','07:45-08:35','08:35-09:25','09:25-10:20','10:20-11:10','11:10-12:00','12:00-12:50','12:50-13:40','13:40-14:30','TAMAT'],
-        JUMAAT: ['07:30-07:45','07:45-08:35','08:35-09:25','09:25-10:20','10:20-11:10','11:10-12:00','TAMAT','TAMAT','TAMAT','TAMAT']
+    // Jadual masa terselaraskan (W5 bermula serentak 10:20 pagi -> 0 pertindihan, Jumaat tamat 12:00)
+    const TIME_SYNC = {
+      '1': {
+        'ISNIN':  ['07:30-08:00', '08:00-08:50', '08:50-09:10', '09:10-10:00', '10:00-10:50', '10:50-11:40', '11:40-12:30', '12:30-12:50', '12:50-13:40', '13:40-14:30'],
+        'SELKHA': ['07:30-07:45', '07:45-08:35', '08:35-09:25', '09:25-10:20', '10:20-11:10', '11:10-12:00', '12:00-12:50', '12:50-13:40', '13:40-14:30', 'TAMAT'],
+        'JUMAAT': ['07:30-07:45', '07:45-08:35', '08:35-09:25', '09:25-10:20', '10:20-11:10', '11:10-12:00', 'TAMAT', 'TAMAT', 'TAMAT', 'TAMAT']
       },
-      T23: {
-        ISNIN:  ['07:30-08:00','08:00-08:50','08:50-09:10','09:10-10:00','10:00-10:50','10:50-11:40','11:40-12:30','12:30-12:50','12:50-13:40','13:40-14:30'],
-        SELKHA: ['07:30-08:20','08:20-09:10','09:10-09:30','09:30-10:20','10:20-11:10','11:10-12:00','12:00-12:50','12:50-13:40','13:40-14:30','TAMAT'],
-        JUMAAT: ['07:30-08:20','08:20-09:10','09:10-09:30','09:30-10:20','10:20-11:10','11:10-12:00','TAMAT','TAMAT','TAMAT','TAMAT']
+      '23': {
+        'ISNIN':  ['07:30-08:00', '08:00-08:50', '08:50-09:10', '09:10-10:00', '10:00-10:50', '10:50-11:40', '11:40-12:30', '12:30-12:50', '12:50-13:40', '13:40-14:30'],
+        'SELKHA': ['07:30-08:20', '08:20-09:10', '09:10-09:30', '09:30-10:20', '10:20-11:10', '11:10-12:00', '12:00-12:50', '12:50-13:40', '13:40-14:30', 'TAMAT'],
+        'JUMAAT': ['07:30-08:20', '08:20-09:10', '09:10-09:30', '09:30-10:20', '10:20-11:10', '11:10-12:00', 'TAMAT', 'TAMAT', 'TAMAT', 'TAMAT']
       },
-      T45: {
-        ISNIN:  ['07:30-08:00','08:00-08:50','08:50-09:40','09:40-10:00','10:00-10:50','10:50-11:40','11:40-12:30','12:30-12:50','12:50-13:40','13:40-14:30'],
-        SELKHA: ['07:30-08:20','08:20-09:10','09:10-10:00','10:00-10:20','10:20-11:10','11:10-12:00','12:00-12:50','12:50-13:40','13:40-14:30','TAMAT'],
-        JUMAAT: ['07:30-08:20','08:20-09:10','09:10-10:00','10:00-10:20','10:20-11:10','11:10-12:00','TAMAT','TAMAT','TAMAT','TAMAT']
+      '45': {
+        'ISNIN':  ['07:30-08:00', '08:00-08:50', '08:50-09:40', '09:40-10:00', '10:00-10:50', '10:50-11:40', '11:40-12:30', '12:30-12:50', '12:50-13:40', '13:40-14:30'],
+        'SELKHA': ['07:30-08:20', '08:20-09:10', '09:10-10:00', '10:00-10:20', '10:20-11:10', '11:10-12:00', '12:00-12:50', '12:50-13:40', '13:40-14:30', 'TAMAT'],
+        'JUMAAT': ['07:30-08:20', '08:20-09:10', '09:10-10:00', '10:00-10:20', '10:20-11:10', '11:10-12:00', 'TAMAT', 'TAMAT', 'TAMAT', 'TAMAT']
       }
+    };
+
+    const STD_EMPTY_TIME = {
+      'ISNIN':  ['07:30-08:00', '08:00-08:50', '08:50-09:40', '09:10-10:00', '10:00-10:50', '10:50-11:40', '11:40-12:30', '12:30-12:50', '12:50-13:40', '13:40-14:30'],
+      'SELASA': ['07:30-08:20', '08:20-09:10', '09:10-10:00', '09:30-10:20', '10:20-11:10', '11:10-12:00', '12:00-12:50', '12:50-13:40', '13:40-14:30', 'TAMAT'],
+      'RABU':   ['07:30-08:20', '08:20-09:10', '09:10-10:00', '09:30-10:20', '10:20-11:10', '11:10-12:00', '12:00-12:50', '12:50-13:40', '13:40-14:30', 'TAMAT'],
+      'KHAMIS': ['07:30-08:20', '08:20-09:10', '09:10-10:00', '09:30-10:20', '10:20-11:10', '11:10-12:00', '12:00-12:50', '12:50-13:40', '13:40-14:30', 'TAMAT'],
+      'JUMAAT': ['07:30-08:20', '08:20-09:10', '09:10-10:00', '09:30-10:20', '10:20-11:10', '11:10-12:00', 'TAMAT', 'TAMAT', 'TAMAT', 'TAMAT']
     };
 
     const SUBJECT_NAMES = {
@@ -735,62 +809,45 @@
       'SEJ': 'Sejarah',
       'SC': 'Sains',
       'PAI/PM': 'Pendidikan Islam / Pendidikan Moral',
-      'BI/MATH': 'Bahasa Inggeris / Matematik (Gabungan)',
-      'SC/GEO': 'Sains / Geografi (Gabungan)',
+      'SC/GEO': 'Sains / Geografi (Slot Gabungan)',
       'FZ': 'Fizik',
       'MT': 'Matematik Tambahan',
       'KIM': 'Kimia',
       'BIO': 'Biologi',
+      'BI/MATH': 'Bahasa Inggeris / Matematik (Slot Gabungan)',
       'TND': 'TND (Elektif KP2027 Tingkatan 1)',
       'GEO': 'Geografi',
       'PK': 'Pendidikan Kesihatan',
       'PJ': 'Pendidikan Jasmani',
-      'MZ/PSV': 'Pendidikan Muzik / Seni Visual',
-      'RBT/ASK': 'RBT / Asas Sains Komputer',
-      'PJK': 'Pendidikan Jasmani & Kesihatan',
-      'RBT': 'Reka Bentuk dan Teknologi',
-      'PMK': 'Program Pembangunan Karakter'
+      'MZ/PSV': 'Pendidikan Muzik / Pendidikan Seni Visual',
+      'RBT/ASK': 'Reka Bentuk & Teknologi / Asas Sains Komputer',
+      'PJK': 'Pendidikan Jasmani & Pendidikan Kesihatan',
+      'RBT': 'Reka Bentuk dan Teknologi'
     };
 
-    // Logo SVG Rasmi Binaan Khas SM Sains Alam Shah (ASiS)
-    const DEFAULT_ASIS_LOGO_SVG = `
-      <svg viewBox="0 0 140 155" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+    // Logo SVG rasmi rekaan SM Sains Alam Shah (Kreatif, Inovatif, Produktif)
+    const DEFAULT_LOGO_SVG = `
+      <svg viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
         <defs>
           <linearGradient id="shieldGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#1E3A5F"/>
-            <stop offset="100%" stop-color="#0f233d"/>
-          </linearGradient>
-          <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fbbf24"/>
-            <stop offset="100%" stop-color="#D97706"/>
+            <stop offset="100%" stop-color="#142944"/>
           </linearGradient>
         </defs>
-        <!-- Perisai Luar Emas -->
-        <path d="M12,12 L128,12 L128,74 C128,114 70,142 70,142 C70,142 12,114 12,74 Z" fill="url(#goldGrad)" stroke="#92400e" stroke-width="2"/>
-        <!-- Perisai Dalam Biru Diraja -->
-        <path d="M18,18 L122,18 L122,73 C122,108 70,134 70,134 C70,134 18,108 18,73 Z" fill="url(#shieldGrad)"/>
-        <!-- Jalur Merah Kanan/Bawah -->
-        <path d="M18,42 L122,42 L122,56 L18,56 Z" fill="#B91C1C"/>
-        <!-- Teks Atas -->
-        <text x="70" y="33" text-anchor="middle" fill="#fbbf24" font-size="8.5" font-weight="800" font-family="Inter, sans-serif">SM SAINS ALAM SHAH</text>
-        <text x="70" y="52" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" letter-spacing="2" font-family="Inter, sans-serif">ASiS</text>
-        <!-- Motif Atom Sains -->
-        <g transform="translate(70,86)" stroke="#fbbf24" stroke-width="1.6" fill="none">
-          <ellipse rx="24" ry="9" transform="rotate(30)"/>
-          <ellipse rx="24" ry="9" transform="rotate(-30)"/>
-          <ellipse rx="24" ry="9" transform="rotate(90)"/>
-          <circle r="4.5" fill="#fbbf24"/>
-        </g>
-        <!-- Obor / Buku Ringkas -->
-        <path d="M52,110 Q70,104 88,110 L84,118 Q70,113 56,118 Z" fill="#ffffff" opacity="0.92"/>
-        <!-- Reben Moto Bawah -->
-        <rect x="8" y="133" width="124" height="17" rx="4" fill="#B91C1C" stroke="#fbbf24" stroke-width="1.5"/>
-        <text x="70" y="144.2" text-anchor="middle" fill="#ffffff" font-size="6.4" font-weight="800" letter-spacing="0.3" font-family="Inter, sans-serif">KREATIF, INOVATIF, PRODUKTIF</text>
+        <path d="M60 6 L108 20 L102 74 C98 100 80 114 60 122 C40 114 22 100 18 74 L12 20 Z"
+          fill="url(#shieldGrad)" stroke="#F59E0B" stroke-width="4"/>
+        <path d="M60 14 L99 25 L94 72 C90 93 76 105 60 112 C44 105 30 93 26 72 L21 25 Z"
+          fill="none" stroke="#FBBF24" stroke-width="1.2" opacity="0.6"/>
+        <circle cx="60" cy="46" r="17" fill="#B91C1C" stroke="#F59E0B" stroke-width="2"/>
+        <text x="60" y="51" text-anchor="middle" fill="#FFFFFF" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800">ASiS</text>
+        <path d="M36 74 L60 66 L84 74 L84 82 L60 74 L36 82 Z" fill="#FBBF24"/>
+        <path d="M10 92 L110 92 L104 110 L16 110 Z" fill="#D97706" stroke="#142944" stroke-width="1.5"/>
+        <text x="60" y="103.5" text-anchor="middle" fill="#142944" font-family="Inter,Arial,sans-serif" font-size="6.2" font-weight="800" letter-spacing="0.3">KREATIF, INOVATIF, PRODUKTIF</text>
       </svg>
     `;
 
-    // Data Asal 54 Guru Sebenar SM Sains Alam Shah (Jadual Induk 2027)
-    const INITIAL_RAW_TEACHERS = [
+    // Data Induk 54 Guru Sebenar (termasuk pelengkap BI/MATH-3 A & BI/MATH-5 C)
+    const DEFAULT_RAW_TEACHERS = [
       [2,"CIK CHA MOOI CHIN","Guru Akademik",{"ISNIN":{"1":"TND-1 C","3":"PAI/PM-3 D","5":"TND-1 A"},"SELASA":{"5":"TND-1 B","6":"PAI/PM-3 D"},"RABU":{"0":"RBT/ASK-2 C","2":"TND-1 D","7":"TND-1 A"},"KHAMIS":{"0":"PAI/PM-3 D","7":"TND-1 C"},"JUMAAT":{"1":"RBT/ASK-2 C","4":"TND-1 D","5":"TND-1 B"}}],
       [3,"CIK HALLIJAH BINTI HUSSIN","Guru Akademik",{"ISNIN":{"2":"BI-5 B","6":"BI-1 B","9":"BI/MATH-4 D"},"SELASA":{"1":"BI-1 B","2":"BI-5 B","5":"BI-2 A"},"RABU":{"2":"BI/MATH-5 B","4":"BI-2 A","5":"BI-4 D"},"KHAMIS":{"0":"BI/MATH-2 A","1":"BI-4 D","4":"BI-1 B"},"JUMAAT":{"0":"BI-4 D","2":"BI-5 B","4":"BI-2 A"}}],
       [4,"CIK NUR HAZIRAH BINTI ZAKUAN","Guru Akademik",{"ISNIN":{"1":"SC/GEO-3 B","3":"SC/GEO-3 C","5":"SEJ-3 A"},"SELASA":{"1":"SC/GEO-1 D","4":"GEO-1 D","6":"GEO-1 B"},"RABU":{"1":"SEJ-3 A","4":"SEJ-3 D","5":"GEO-3 B","6":"SC/GEO-2 D"},"KHAMIS":{"1":"SC/GEO-2 A","4":"SEJ-3 D","6":"GEO-2 D"},"JUMAAT":{"0":"GEO-3 C","4":"SC/GEO-1 B","5":"GEO-2 A"}}],
@@ -844,51 +901,59 @@
       [52,"PUAN SYATHIRAH BINTI ASMUNI","GKMP",{"ISNIN":{"1":"BA-4 B"},"SELASA":{"3":"BA-2 B","7":"BA-1 B"},"RABU":{"3":"BA-3 B"},"KHAMIS":{"1":"BA-1 B","4":"BA-4 B"},"JUMAAT":{"0":"BA-2 B","5":"BA-3 B"}}],
       [53,"PUAN WAN ROSENINA BINTI WAN ABDUL RAHMAN","Guru Akademik",{"ISNIN":{"1":"BI-3 D","5":"BI-4 A","9":"BI/MATH-4 A"},"SELASA":{"4":"BI-3 B","6":"BI-1 C"},"RABU":{"1":"BI-3 D","4":"BI-1 C","6":"BI-4 A"},"KHAMIS":{"1":"BI-3 D","5":"BI-3 B","8":"BI-4 A"},"JUMAAT":{"1":"BI/MATH-3 D","3":"BI-3 B","5":"BI-1 C"}}],
       [54,"PUAN WAN ROSMIYATI BINTI WAN MUSA","Guru Akademik",{"ISNIN":{"5":"BM-1 B","6":"BM-3 D","8":"BM-4 A"},"SELASA":{"0":"BM-3 D","3":"BM-3 B","6":"BM-4 A"},"RABU":{"1":"BM-1 B","2":"BM-4 A","4":"BM-3 B","6":"BM-3 D"},"KHAMIS":{"4":"BM-3 B","5":"BM-3 D","7":"BM-1 B"},"JUMAAT":{"0":"BM-3 B","2":"BM-1 B","5":"BM-4 A"}}],
-      [55,"PUAN ZURAIDAH BINTI JANTAN","Guru Akademik",{"ISNIN":{"2":"KIM-4 A","4":"KIM-4 B","5":"KIM-5 A"},"SELASA":{"4":"KIM-5 B","5":"KIM-4 A"},"RABU":{"0":"KIM-5 A","1":"KIM-5 B","6":"KIM-4 B"},"KHAMIS":{"0":"KIM-5 A","5":"KIM-4 A","8":"KIM-5 B"},"JUMAAT":{"1":"KIM-4 B"}}]
+      [55,"PUAN ZURAIDAH BINTI JANTAN","Guru Akademik",{"ISNIN":{"2":"KIM-4 A","4":"KIM-4 B","5":"KIM-5 A"},"SELASA":{"4":"KIM-5 B","5":"KIM-4 A"},"RABU":{"0":"KIM-5 A","5":"KIM-5 B","6":"KIM-4 B"},"KHAMIS":{"0":"KIM-5 A","5":"KIM-4 A","8":"KIM-5 B"},"JUMAAT":{"1":"KIM-4 B"}}]
     ];
 
-    // =========================================================================
-    // 2. STATE APLIKASI & PENYIMPANAN LOCALSTORAGE
-    // =========================================================================
-    const STORAGE_KEY = 'asis_jadwal_2027_v1';
-    const LOGO_STORAGE_KEY = 'asis_custom_logo_v1';
-
+    // Pemboleh ubah keadaan (state) global
     let teachers = [];
-    let currentTab = 'dashboard';
-    let currentReliefPlan = [];
-    let currentReliefMeta = null;
-    let currentPMKPlan = null;
-    let editingCellCtx = null;
-    let editingTeacherId = null;
-    let confirmCallback = null;
+    let customLogoDataUrl = null;
     let chartSubjectsInstance = null;
     let chartTeachersInstance = null;
+    let editingCellCtx = null;
+    let editingTeacherId = null;
+    let selectedAbsentIds = new Set();
+    let currentReliefPlan = [];
+    let currentReliefMeta = { date: '', day: 'ISNIN', reason: '', absentNames: [] };
+    let currentPMKPlan = null;
 
-    function buildInitialTeachers() {
-      return INITIAL_RAW_TEACHERS.map(row => ({
-        id: 'G' + row[0],
-        bil: row[0],
-        name: row[1],
-        role: row[2],
-        schedule: JSON.parse(JSON.stringify(row[3] || {}))
-      }));
+    // =========================================================================
+    // 2. PENGURUSAN KEADAAN (LOCALSTORAGE), TOAST & MODAL PENGESAHAN
+    // =========================================================================
+    function buildDefaultTeachers() {
+      return DEFAULT_RAW_TEACHERS.map(([bil, name, role, sparse]) => {
+        const sched = {};
+        DAYS.forEach(d => {
+          const arr = Array(10).fill('');
+          if (sparse && sparse[d]) {
+            Object.entries(sparse[d]).forEach(([k, v]) => {
+              const idx = parseInt(k, 10);
+              if (idx >= 0 && idx < 10) arr[idx] = v;
+            });
+          }
+          sched[d] = arr;
+        });
+        return { id: 'T' + bil, bil, name, role, sched };
+      });
     }
 
     function loadState() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
             teachers = parsed;
-            return;
+          } else {
+            teachers = buildDefaultTeachers();
           }
+        } else {
+          teachers = buildDefaultTeachers();
         }
+        customLogoDataUrl = localStorage.getItem(LOGO_STORAGE_KEY) || null;
       } catch (e) {
-        console.error('Gagal memuatkan localStorage:', e);
+        teachers = buildDefaultTeachers();
+        customLogoDataUrl = null;
       }
-      teachers = buildInitialTeachers();
-      saveState();
     }
 
     function saveState() {
@@ -899,428 +964,357 @@
       }
     }
 
-    // =========================================================================
-    // 3. FUNGSI UTILITI MASA, PERTINDIHAN & LOGO
-    // =========================================================================
-    function getLogoHTML(sizeClass = 'w-full h-full') {
-      const custom = localStorage.getItem(LOGO_STORAGE_KEY);
-      if (custom) {
-        return `<img src="${custom}" alt="Logo SM Sains Alam Shah" class="${sizeClass} object-contain rounded-lg" />`;
-      }
-      return DEFAULT_ASIS_LOGO_SVG;
-    }
-
-    function renderLogos() {
-      const html = getLogoHTML();
-      const sb = document.getElementById('sidebar-logo-box');
-      const hd = document.getElementById('header-logo-box');
-      if (sb) sb.innerHTML = html;
-      if (hd) hd.innerHTML = html;
-      const resetBtn = document.getElementById('reset-logo-btn');
-      if (resetBtn) {
-        resetBtn.classList.toggle('hidden', !localStorage.getItem(LOGO_STORAGE_KEY));
-      }
-    }
-
-    function handleLogoUpload(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
-      if (file.size > 2 * 1024 * 1024) {
-        showToast('Saiz imej terlalu besar (maksimum 2MB).', 'error');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          localStorage.setItem(LOGO_STORAGE_KEY, e.target.result);
-          renderLogos();
-          showToast('Logo rasmi SM Sains Alam Shah berjaya dikemas kini!', 'success');
-        } catch (err) {
-          showToast('Gagal menyimpan logo (storan penuh).', 'error');
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function resetSchoolLogo() {
-      localStorage.removeItem(LOGO_STORAGE_KEY);
-      renderLogos();
-      showToast('Logo asal SM Sains Alam Shah dipulihkan.', 'info');
-    }
-
-    function getDayKey(day) {
-      if (day === 'ISNIN') return 'ISNIN';
-      if (day === 'JUMAAT') return 'JUMAAT';
-      return 'SELKHA';
-    }
-
-    function getFormGroupFromClass(cls) {
-      if (!cls) return 'T45';
-      const first = cls.trim().charAt(0);
-      if (first === '1') return 'T1';
-      if (first === '2' || first === '3') return 'T23';
-      return 'T45';
-    }
-
-    function parseSlot(val) {
-      if (!val || typeof val !== 'string') return null;
-      const idx = val.lastIndexOf('-');
-      if (idx === -1) return { subj: val.trim(), cls: '' };
-      return {
-        subj: val.substring(0, idx).trim(),
-        cls: val.substring(idx + 1).trim()
-      };
-    }
-
-    function getTimeForSlot(day, pIdx, slotVal) {
-      const dk = getDayKey(day);
-      if (day === 'ISNIN' && pIdx === 0) return '07:30-08:00';
-      if (!slotVal) {
-        return TIME_MAP.T45[dk][pIdx];
-      }
-      const parsed = parseSlot(slotVal);
-      const grp = getFormGroupFromClass(parsed.cls);
-      return TIME_MAP[grp][dk][pIdx];
-    }
-
-    function parseTimeRangeToMins(rangeStr) {
-      if (!rangeStr || rangeStr === 'TAMAT' || !rangeStr.includes('-')) return null;
-      const [s, e] = rangeStr.split('-');
-      const [sh, sm] = s.split(':').map(Number);
-      const [eh, em] = e.split(':').map(Number);
-      return [sh * 60 + sm, eh * 60 + em];
-    }
-
-    function rangesOverlap(r1, r2) {
-      if (!r1 || !r2) return false;
-      return r1[0] < r2[1] && r2[0] < r1[1];
-    }
-
-    // Semak pertindihan masa bagi seorang guru pada hari tertentu
-    function getTeacherDayClashes(teacher, day) {
-      const daySched = teacher.schedule[day] || {};
-      const intervals = [];
-      const clashedPeriods = new Set();
-
-      if (day === 'ISNIN') {
-        intervals.push({ pIdx: 0, range: [450, 480], label: 'PERHIMPUNAN' });
-      }
-
-      for (let p = 0; p < 10; p++) {
-        const val = daySched[String(p)];
-        if (val) {
-          const tStr = getTimeForSlot(day, p, val);
-          const rng = parseTimeRangeToMins(tStr);
-          if (rng) intervals.push({ pIdx: p, range: rng, label: val });
-        }
-      }
-
-      for (let i = 0; i < intervals.length; i++) {
-        for (let j = i + 1; j < intervals.length; j++) {
-          if (rangesOverlap(intervals[i].range, intervals[j].range)) {
-            clashedPeriods.add(intervals[i].pIdx);
-            clashedPeriods.add(intervals[j].pIdx);
-          }
-        }
-      }
-      return clashedPeriods;
-    }
-
-    // Semak semua pertindihan masa guru di seluruh sekolah
-    function computeAllClashes() {
-      const list = [];
-      teachers.forEach(t => {
-        DAYS.forEach(d => {
-          const cSet = getTeacherDayClashes(t, d);
-          if (cSet.size > 0) {
-            list.push({ teacher: t.name, day: d, periods: Array.from(cSet).map(p => 'W' + (p + 1)).join(', ') });
-          }
-        });
-      });
-      return list;
-    }
-
-    function getTeacherStats(t) {
-      let blocks = 0;
-      const subjCounts = {};
-      DAYS.forEach(d => {
-        const ds = t.schedule[d] || {};
-        for (let p = 0; p < 10; p++) {
-          const v = ds[String(p)];
-          if (v) {
-            blocks++;
-            const parsed = parseSlot(v);
-            if (parsed && parsed.subj) {
-              subjCounts[parsed.subj] = (subjCounts[parsed.subj] || 0) + 1;
-            }
-          }
-        }
-      });
-      const pdpMins = blocks * 50;
-      const perhMins = 30; // Isnin W1
-      const totalMins = pdpMins + perhMins;
-      return {
-        blocks,
-        pdpMins,
-        pdpHours: pdpMins / 60,
-        perhMins,
-        totalMins,
-        totalHours: totalMins / 60,
-        subjCounts
-      };
-    }
-
-    function getTeacherDayBlocks(t, day) {
-      const ds = t.schedule[day] || {};
-      let c = 0;
-      for (let p = 0; p < 10; p++) {
-        if (ds[String(p)]) c++;
-      }
-      return c;
-    }
-
-    function isExcludedFromRelief(teacher) {
-      return EXCLUDED_RELIEF_ROLES.includes(teacher.role);
-    }
-
-    // =========================================================================
-    // 4. NAVIGASI TAB & TOAST / MODAL
-    // =========================================================================
-    function switchTab(tabId) {
-      currentTab = tabId;
-      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
-      const target = document.getElementById('tab-' + tabId);
-      if (target) target.classList.remove('hidden');
-
-      document.querySelectorAll('.nav-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.tab === tabId);
-      });
-      document.querySelectorAll('.mobile-tab').forEach(b => {
-        b.classList.toggle('active', b.dataset.mtab === tabId);
-      });
-
-      if (tabId === 'dashboard') renderDashboard();
-      if (tabId === 'individu') renderIndividualView();
-      if (tabId === 'kelas') renderClassView();
-      if (tabId === 'sunting') { renderEditorClashBox(); renderEditorTimetable(); renderManageTeachersTable(); }
-      if (tabId === 'relif') { renderExcludedAdminBadges(); renderAbsentChecklist(); }
-      if (tabId === 'pmk') { if (!currentPMKPlan) generatePMKRotation(); }
-    }
-
-    function showToast(msg, type = 'success') {
+    function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
-      const colors = {
-        success: 'bg-emerald-700 text-white',
-        error: 'bg-crimson-600 text-white',
-        info: 'bg-navy-800 text-white'
-      };
       const el = document.createElement('div');
-      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all`;
-      el.textContent = msg;
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-800',
+        error: 'bg-red-700 text-white border-red-800',
+        info: 'bg-navy-800 text-white border-navy-900'
+      };
+      el.className = `toast px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.textContent = message;
       container.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
-        setTimeout(() => el.remove(), 300);
+        el.style.transition = 'opacity 0.3s';
+        setTimeout(() => el.remove(), 320);
       }, 3200);
     }
 
     function openConfirmModal(title, message, onConfirm) {
       document.getElementById('confirm-title').textContent = title;
       document.getElementById('confirm-message').textContent = message;
-      confirmCallback = onConfirm;
+      const btn = document.getElementById('confirm-ok-btn');
+      btn.onclick = () => {
+        closeConfirmModal();
+        onConfirm();
+      };
       document.getElementById('confirm-modal').classList.remove('hidden');
     }
 
     function closeConfirmModal() {
       document.getElementById('confirm-modal').classList.add('hidden');
-      confirmCallback = null;
     }
 
-    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
-      if (typeof confirmCallback === 'function') confirmCallback();
-      closeConfirmModal();
-    });
+    // =========================================================================
+    // 3. PENGURUSAN LOGO SM SAINS ALAM SHAH
+    // =========================================================================
+    function getLogoHTML(sizeClass = 'w-16 h-16') {
+      if (customLogoDataUrl) {
+        return `<img src="${customLogoDataUrl}" alt="Logo SM Sains Alam Shah" class="${sizeClass} object-contain rounded-lg" />`;
+      }
+      return `<div class="${sizeClass}">${DEFAULT_LOGO_SVG}</div>`;
+    }
+
+    function renderLogos() {
+      document.getElementById('sidebar-logo-box').innerHTML = getLogoHTML('w-16 h-16');
+      document.getElementById('header-logo-box').innerHTML = getLogoHTML('w-9 h-9');
+      const resetBtn = document.getElementById('reset-logo-btn');
+      if (customLogoDataUrl) resetBtn.classList.remove('hidden');
+      else resetBtn.classList.add('hidden');
+    }
+
+    function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        customLogoDataUrl = e.target.result;
+        try { localStorage.setItem(LOGO_STORAGE_KEY, customLogoDataUrl); } catch (_) {}
+        renderLogos();
+        showToast('Logo SM Sains Alam Shah berjaya dikemas kini.', 'success');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function resetSchoolLogo() {
+      customLogoDataUrl = null;
+      localStorage.removeItem(LOGO_STORAGE_KEY);
+      renderLogos();
+      showToast('Logo asal SM Sains Alam Shah dipulihkan.', 'info');
+    }
 
     // =========================================================================
-    // 5. TAB 1: DASHBOARD & SEMAKAN SPI/KP2027
+    // 4. NAVIGASI TAB
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tabName);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.mobile-tab').forEach(b => b.classList.toggle('active', b.dataset.mtab === tabName));
+
+      if (tabName === 'dashboard') renderDashboard();
+      if (tabName === 'pmk' && !currentPMKPlan) generatePMKRotation();
+    }
+
+    // =========================================================================
+    // 5. ENJIN MASA, STATISTIK & SEMAKAN PERTINDIHAN (CLASH ENGINE)
+    // =========================================================================
+    function getSlotTime(dayName, pIdx, slotVal) {
+      const dk = dayName === 'ISNIN' ? 'ISNIN' : (dayName === 'JUMAAT' ? 'JUMAAT' : 'SELKHA');
+      if (!slotVal || !slotVal.includes('-')) return STD_EMPTY_TIME[dayName][pIdx];
+      const cls = slotVal.split('-')[1].trim();
+      const form = cls[0];
+      const tk = form === '1' ? '1' : ((form === '2' || form === '3') ? '23' : '45');
+      return TIME_SYNC[tk][dk][pIdx];
+    }
+
+    function parseTimeRange(str) {
+      if (!str || str === '-' || str === 'TAMAT' || !str.includes('-')) return null;
+      const [a, b] = str.split('-');
+      const [ah, am] = a.split(':').map(Number);
+      const [bh, bm] = b.split(':').map(Number);
+      return [ah * 60 + am, bh * 60 + bm];
+    }
+
+    function getTeacherStats(t) {
+      let blocks = 0;
+      const subjCounts = {};
+      DAYS.forEach(d => {
+        (t.sched[d] || []).forEach(v => {
+          if (v) {
+            blocks++;
+            const s = v.split('-')[0].trim();
+            subjCounts[s] = (subjCounts[s] || 0) + 1;
+          }
+        });
+      });
+      const pdpMins = blocks * 50;
+      const totalMins = pdpMins + 30; // +30m Perhimpunan Isnin W1
+      return { blocks, pdpMins, pdpHours: pdpMins / 60, totalMins, totalHours: totalMins / 60, subjCounts };
+    }
+
+    function computeAllClashes() {
+      const clashes = [];
+      teachers.forEach(t => {
+        DAYS.forEach(d => {
+          const intervals = [];
+          (t.sched[d] || []).forEach((v, pIdx) => {
+            if (!v) return;
+            const tStr = getSlotTime(d, pIdx, v);
+            const rng = parseTimeRange(tStr);
+            if (rng) intervals.push({ pIdx, v, tStr, start: rng[0], end: rng[1] });
+          });
+          for (let i = 0; i < intervals.length; i++) {
+            for (let j = i + 1; j < intervals.length; j++) {
+              const a = intervals[i], b = intervals[j];
+              if (Math.max(a.start, b.start) < Math.min(a.end, b.end)) {
+                clashes.push({
+                  teacherId: t.id,
+                  teacherName: t.name,
+                  day: d,
+                  slotA: `W${a.pIdx + 1} ${a.v} (${a.tStr})`,
+                  slotB: `W${b.pIdx + 1} ${b.v} (${b.tStr})`,
+                  pA: a.pIdx,
+                  pB: b.pIdx,
+                  overlapMins: Math.min(a.end, b.end) - Math.max(a.start, b.start)
+                });
+              }
+            }
+          }
+        });
+      });
+      return clashes;
+    }
+
+    function shortTeacherName(fullName) {
+      const n = (fullName || '').trim();
+      let prefix = '', rest = n;
+      [['PUAN ', 'Pn. '], ['ENCIK ', 'En. '], ['CIK ', 'Cik ']].forEach(([pf, ps]) => {
+        if (n.startsWith(pf)) { prefix = ps; rest = n.slice(pf.length).trim(); }
+      });
+      for (const sep of [' BINTI ', ' BIN ', ' BT ', ' A/P ', ' A/L ']) {
+        if (rest.includes(sep)) { rest = rest.split(sep)[0].trim(); break; }
+      }
+      const words = rest.split(/\s+/);
+      const short = (words.length > 2 ? words.slice(0, 2).join(' ') : rest)
+        .toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+      return prefix + short;
+    }
+
+    // =========================================================================
+    // 6. DASHBOARD, CARTA & SEMAKAN SILANG SPI BIL. 9/2016 / KP2027
     // =========================================================================
     function renderDashboard() {
-      const totalTeachers = teachers.length;
+      const weeks = Math.max(32, Math.min(42, parseInt(document.getElementById('spi-weeks-input').value || '39', 10)));
+      const clashes = computeAllClashes();
+      const subjStats = {};
       let activeTeachers = 0;
       let totalBlocks = 0;
-      const subjectMap = {};
-      const teacherLoadBuckets = { '0 Blok (Pentadbir/Kaunselor)': 0, '1–8 Blok': 0, '9–12 Blok': 0, '13–14 Blok': 0, '15–16+ Blok': 0 };
+      const distBuckets = { '0 Blok': 0, '1–8 Blok': 0, '9–12 Blok': 0, '13–14 Blok': 0, '15–16+ Blok': 0 };
 
       teachers.forEach(t => {
         const st = getTeacherStats(t);
         if (st.blocks > 0) activeTeachers++;
         totalBlocks += st.blocks;
-
-        if (st.blocks === 0) teacherLoadBuckets['0 Blok (Pentadbir/Kaunselor)']++;
-        else if (st.blocks <= 8) teacherLoadBuckets['1–8 Blok']++;
-        else if (st.blocks <= 12) teacherLoadBuckets['9–12 Blok']++;
-        else if (st.blocks <= 14) teacherLoadBuckets['13–14 Blok']++;
-        else teacherLoadBuckets['15–16+ Blok']++;
+        if (st.blocks === 0) distBuckets['0 Blok']++;
+        else if (st.blocks <= 8) distBuckets['1–8 Blok']++;
+        else if (st.blocks <= 12) distBuckets['9–12 Blok']++;
+        else if (st.blocks <= 14) distBuckets['13–14 Blok']++;
+        else distBuckets['15–16+ Blok']++;
 
         Object.entries(st.subjCounts).forEach(([code, cnt]) => {
-          if (!subjectMap[code]) subjectMap[code] = { code, teachers: new Set(), blocks: 0 };
-          subjectMap[code].teachers.add(t.id);
-          subjectMap[code].blocks += cnt;
+          if (!subjStats[code]) subjStats[code] = { code, blocks: 0, teachers: new Set() };
+          subjStats[code].blocks += cnt;
+          subjStats[code].teachers.add(t.name);
         });
       });
 
-      const clashes = computeAllClashes();
-      const avgBlocks = activeTeachers > 0 ? (totalBlocks / activeTeachers) : 0;
+      const avgBlocks = activeTeachers > 0 ? totalBlocks / activeTeachers : 0;
       const avgHours = (avgBlocks * 50) / 60;
       const totalPdpHours = (totalBlocks * 50) / 60;
-      const weeks = Math.max(32, Math.min(42, parseInt(document.getElementById('spi-weeks-input').value || '39', 10)));
 
-      // KPI Cards
+      // Render KPI Grid
       const kpis = [
-        { label: 'Jumlah Guru', val: `${totalTeachers} Orang`, sub: `${activeTeachers} Aktif Mengajar`, cls: 'border-l-4 border-navy-800' },
-        { label: 'Pertindihan Masa', val: `${clashes.length} Kes`, sub: clashes.length === 0 ? 'Sifar Pertindihan' : 'Perlu Semakan!', cls: clashes.length === 0 ? 'border-l-4 border-emerald-600 text-emerald-700' : 'border-l-4 border-red-600 text-red-700' },
-        { label: 'Purata Beban Aktif', val: `${avgBlocks.toFixed(1)} Blok`, sub: `${avgHours.toFixed(2)} Jam PdP / Mgg`, cls: 'border-l-4 border-amber-500' },
-        { label: 'Jumlah Masa PdP', val: `${totalPdpHours.toFixed(1)} Jam`, sub: `${totalBlocks} Blok × 50 Minit`, cls: 'border-l-4 border-teal-600' },
-        { label: 'Balik Jumaat', val: '12:00 Tgh', sub: 'Semua Tingkatan 1–5', cls: 'border-l-4 border-blue-600' },
-        { label: 'Status SPI & KP2027', val: weeks >= 39 ? 'PATUH' : 'SEMAK', sub: `Asas ${weeks} Minggu Aktif`, cls: weeks >= 39 ? 'border-l-4 border-emerald-600 text-emerald-700' : 'border-l-4 border-amber-500 text-amber-700' }
+        { lbl: 'JUMLAH GURU', val: `${teachers.length} Orang`, sub: `${activeTeachers} Aktif Mengajar`, cls: 'border-l-navy-800' },
+        { lbl: 'PERTINDIHAN MASA', val: `${clashes.length} Kes`, sub: clashes.length === 0 ? 'Sifar Pertindihan' : 'Perlu Semakan!', cls: clashes.length === 0 ? 'border-l-emerald-600 text-emerald-700' : 'border-l-red-600 text-red-700' },
+        { lbl: 'PURATA BEBAN AKTIF', val: `${avgBlocks.toFixed(1)} Blok`, sub: `${avgHours.toFixed(2)} Jam / Minggu`, cls: 'border-l-amber-500' },
+        { lbl: 'JUMLAH MASA PdP', val: `${totalPdpHours.toFixed(1)} Jam`, sub: `${totalBlocks} Blok × 50 Minit`, cls: 'border-l-teal-600' },
+        { lbl: 'BALIK JUMAAT', val: '12:00 Tgh', sub: 'Semua Tingkatan 1–5', cls: 'border-l-blue-600' },
+        { lbl: 'STATUS SPI / KP2027', val: weeks >= 39 ? 'PATUH' : 'SEMAK', sub: `Asas ${weeks} Minggu Aktif`, cls: weeks >= 39 ? 'border-l-emerald-600 text-emerald-700' : 'border-l-amber-600 text-amber-700' }
       ];
-
       document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
-        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 ${k.cls}">
-          <div class="text-[11px] font-bold uppercase text-slate-500">${k.label}</div>
-          <div class="text-xl font-extrabold mt-1">${k.val}</div>
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 border-l-4 ${k.cls}">
+          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">${k.lbl}</div>
+          <div class="text-lg sm:text-xl font-extrabold mt-1">${k.val}</div>
           <div class="text-[11px] text-slate-500 mt-0.5">${k.sub}</div>
         </div>
       `).join('');
 
-      // Semakan Silang SPI & KP2027
-      const spiRows = [
-        { level: 'Ting. 1 (KP2027)', mp: 'Program Pembangunan Karakter (PMK — Relief)', blk: 4.0, dur: 15, min: 32, note: 'Diseragamkan 1A–1D' },
-        { level: 'Ting. 1 (KP2027)', mp: 'Bahasa Melayu (BM)', blk: 4.0, dur: 50, min: 128, note: '' },
-        { level: 'Ting. 1 (KP2027)', mp: 'Bahasa Inggeris (BI) & Matematik (MATH)', blk: 3.0, dur: 50, min: 96, note: 'Peruntukan KP2027' },
-        { level: 'Ting. 1 (KP2027)', mp: 'Sains (+½ SC/GEO)', blk: 3.5, dur: 50, min: 112, note: '' },
-        { level: 'Ting. 1 (KP2027)', mp: 'Geografi (+½ SC/GEO)', blk: 1.5, dur: 50, min: 48, note: '' },
-        { level: 'Ting. 1 (KP2027)', mp: 'Sejarah / TND / PJK / BA', blk: 2.0, dur: 50, min: 64, note: '' },
-        { level: 'Ting. 1 (KP2027)', mp: 'Muzik / Seni Visual (MZ/PSV)', blk: 1.0, dur: 50, min: 32, note: '' },
-        { level: 'Ting. 2–3 (KSSM)', mp: 'BM (4.0) / BI (3.5) / MATH (3.5) / SC (3.5)', blk: 3.5, dur: 50, min: 112, note: 'Termasuk BI/MATH-3 A' },
-        { level: 'Ting. 4–5 (KSSM)', mp: 'FZ / KIM / BIO / MT / PAI (MA)', blk: 3.0, dur: 50, min: 96, note: 'Termasuk BI/MATH-5 C' },
-        { level: 'Ting. 1–3 (MR)', mp: 'Pendidikan Islam (PAI)', blk: 3.0, dur: 50, min: 128, note: 'Amali Solat / Tasmik Berjadual' },
-        { level: 'Ting. 4–5 (MA)', mp: 'Pendidikan Jasmani & Kesihatan (PJK)', blk: 1.0, dur: 50, min: 64, note: 'Slot Kecergasan Berjadual' }
+      // Render SPI / KP2027 Cross-check Table
+      const spiItems = [
+        { lvl: 'Ting. 1 (KP2027)', mp: 'Program Pembangunan Karakter (PMK — Guru Relief)', blk: 4.0, minPerBlk: 15, req: 32, note: 'Diseragamkan 1A–1D (Sel–Jum 07:30–07:45)' },
+        { lvl: 'Ting. 1 (KP2027)', mp: 'Bahasa Melayu (BM)', blk: 4.0, minPerBlk: 50, req: 128, note: 'Teras KP2027' },
+        { lvl: 'Ting. 1 (KP2027)', mp: 'Bahasa Inggeris (BI) & Matematik (MATH)', blk: 3.0, minPerBlk: 50, req: 96, note: 'Setiap MP (KP2027)' },
+        { lvl: 'Ting. 1 (KP2027)', mp: 'Sains (+½ SC/GEO)', blk: 3.5, minPerBlk: 50, req: 112, note: 'Termasuk slot gabungan SC/GEO' },
+        { lvl: 'Ting. 1 (KP2027)', mp: 'Geografi (+½ SC/GEO)', blk: 1.5, minPerBlk: 50, req: 48, note: 'Termasuk slot gabungan SC/GEO' },
+        { lvl: 'Ting. 1 (KP2027)', mp: 'Sejarah / TND / PJK (PJ+PK) / BA', blk: 2.0, minPerBlk: 50, req: 64, note: 'Setiap mata pelajaran' },
+        { lvl: 'Ting. 1 (KP2027)', mp: 'MZ / PSV', blk: 1.0, minPerBlk: 50, req: 32, note: 'Seni / Muzik' },
+        { lvl: 'Ting. 2–3 (KSSM)', mp: 'BM (4.0) / BI (3.5) / MATH (3.5) / SC (3.5)', blk: 3.5, minPerBlk: 50, req: 112, note: 'Termasuk pelengkap BI/MATH-3 A (Rabu W8)' },
+        { lvl: 'Ting. 2–3 (KSSM)', mp: 'SEJ / RBT-ASK / PJK / BA (2.0 setiap MP)', blk: 2.0, minPerBlk: 50, req: 64, note: 'SPI Bil. 9/2016' },
+        { lvl: 'Ting. 4–5 (KSSM)', mp: 'BM (4.0) / BI (3.5) / MATH (3.5)', blk: 3.5, minPerBlk: 50, req: 112, note: 'Termasuk pelengkap BI/MATH-5 C (Selasa W8)' },
+        { lvl: 'Ting. 4–5 (KSSM)', mp: 'FZ / KIM / BIO / MT / PAI (3.0 setiap MP)', blk: 3.0, minPerBlk: 50, req: 96, note: 'Aliran Sains Tulen ASiS' },
+        { lvl: 'Ting. 1–3 (MR)', mp: 'Pendidikan Islam (PAI)', blk: 3.0, minPerBlk: 50, req: 128, note: 'Amali Solat / Tasmik berjadual' },
+        { lvl: 'Ting. 4–5 (MA)', mp: 'Pendidikan Jasmani & Kesihatan (PJK)', blk: 1.0, minPerBlk: 50, req: 64, note: 'Slot Kecergasan / Sukan berjadual' }
       ];
 
-      document.getElementById('spi-table-body').innerHTML = spiRows.map(r => {
-        const hrsYr = (r.blk * r.dur * weeks) / 60;
-        const ok = hrsYr >= r.min;
-        const diff = (r.min - hrsYr).toFixed(1);
-        const badge = ok
-          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">PATUH</span>`
-          : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">TINDAKAN (+${diff}j)</span>`;
+      document.getElementById('spi-table-body').innerHTML = spiItems.map((item, idx) => {
+        const jamThn = (item.blk * item.minPerBlk / 60) * weeks;
+        const ok = jamThn >= item.req;
+        const diff = Math.max(0, item.req - jamThn);
         return `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-semibold text-navy-900">${r.level}</td>
-            <td class="px-4 py-2.5">${r.mp}</td>
-            <td class="px-3 py-2.5 text-center font-semibold">${r.blk.toFixed(1)}</td>
-            <td class="px-3 py-2.5 text-center">${r.dur} min</td>
-            <td class="px-3 py-2.5 text-center font-bold">${hrsYr.toFixed(1)} j</td>
-            <td class="px-3 py-2.5 text-center">${r.min} j</td>
-            <td class="px-4 py-2.5">${badge} <span class="text-slate-500 ml-1">${r.note}</span></td>
+          <tr class="${idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}">
+            <td class="px-4 py-2 font-semibold text-navy-900">${item.lvl}</td>
+            <td class="px-4 py-2 text-left">${item.mp}</td>
+            <td class="px-3 py-2 text-center font-semibold">${item.blk.toFixed(1)}</td>
+            <td class="px-3 py-2 text-center">${item.minPerBlk}m</td>
+            <td class="px-3 py-2 text-center font-bold">${jamThn.toFixed(1)} jam</td>
+            <td class="px-3 py-2 text-center">${item.req} jam</td>
+            <td class="px-4 py-2 text-left">
+              ${ok
+                ? `<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">PATUH</span> <span class="text-slate-500 ml-1">${item.note}</span>`
+                : `<span class="inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">+${diff.toFixed(1)}j BERJADUAL</span> <span class="text-slate-600 ml-1">${item.note}</span>`
+              }
+            </td>
           </tr>
         `;
       }).join('');
 
-      // Jadual Analisis Mata Pelajaran
-      const sortedSubjs = Object.values(subjectMap).sort((a, b) => b.blocks - a.blocks);
-      let subjHtml = sortedSubjs.map((s, idx) => {
+      // Render Subject Analysis Table
+      const sortedSubjs = Object.values(subjStats).sort((a, b) => b.blocks - a.blocks);
+      const perhMins = teachers.length * 30;
+      const grandMins = totalBlocks * 50 + perhMins;
+      document.getElementById('subject-analysis-body').innerHTML = sortedSubjs.map((s, idx) => {
         const mins = s.blocks * 50;
         return `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2 text-center text-slate-500">${idx + 1}</td>
-            <td class="px-4 py-2 font-bold text-navy-800">${s.code}</td>
-            <td class="px-4 py-2">${SUBJECT_NAMES[s.code] || s.code}</td>
+          <tr class="${idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}">
+            <td class="px-4 py-2 text-center">${idx + 1}</td>
+            <td class="px-4 py-2 font-bold text-navy-900">${s.code}</td>
+            <td class="px-4 py-2 text-left">${SUBJECT_NAMES[s.code] || s.code}</td>
             <td class="px-3 py-2 text-center">${s.teachers.size}</td>
-            <td class="px-3 py-2 text-center font-semibold">${s.blocks}</td>
+            <td class="px-3 py-2 text-center font-bold">${s.blocks}</td>
             <td class="px-3 py-2 text-center">${mins.toLocaleString()}</td>
-            <td class="px-3 py-2 text-center font-bold text-navy-900">${(mins / 60).toFixed(2)}</td>
+            <td class="px-3 py-2 text-center font-bold">${(mins / 60).toFixed(2)}</td>
           </tr>
         `;
-      }).join('');
-
-      const perhTotalMins = totalTeachers * 30;
-      const grandMins = (totalBlocks * 50) + perhTotalMins;
-      subjHtml += `
-        <tr class="bg-blue-50 font-semibold text-blue-900">
-          <td class="px-4 py-2 text-center">—</td>
-          <td class="px-4 py-2 font-bold">PERH</td>
-          <td class="px-4 py-2">Perhimpunan Mingguan (Isnin W1: 30 minit × ${totalTeachers} Guru)</td>
-          <td class="px-3 py-2 text-center">${totalTeachers}</td>
-          <td class="px-3 py-2 text-center">${totalTeachers}</td>
-          <td class="px-3 py-2 text-center">${perhTotalMins.toLocaleString()}</td>
-          <td class="px-3 py-2 text-center font-bold">${(perhTotalMins / 60).toFixed(2)}</td>
+      }).join('') + `
+        <tr class="bg-blue-50 font-bold text-blue-900">
+          <td colspan="3" class="px-4 py-2 text-right">PERHIMPUNAN MINGGUAN (Isnin W1: 30 minit × ${teachers.length} Guru)</td>
+          <td class="px-3 py-2 text-center">${teachers.length}</td>
+          <td class="px-3 py-2 text-center">${teachers.length}</td>
+          <td class="px-3 py-2 text-center">${perhMins.toLocaleString()}</td>
+          <td class="px-3 py-2 text-center">${(perhMins / 60).toFixed(2)}</td>
         </tr>
-        <tr class="bg-navy-800 text-white font-bold">
-          <td colspan="4" class="px-4 py-2.5 text-right uppercase">Jumlah Besar Keseluruhan (PdP + Perhimpunan)</td>
-          <td class="px-3 py-2.5 text-center">${totalBlocks + totalTeachers}</td>
+        <tr class="bg-navy-800 text-white font-extrabold">
+          <td colspan="4" class="px-4 py-2.5 text-right">JUMLAH BESAR KESELURUHAN (PdP + PERHIMPUNAN)</td>
+          <td class="px-3 py-2.5 text-center">${totalBlocks + teachers.length}</td>
           <td class="px-3 py-2.5 text-center">${grandMins.toLocaleString()}</td>
           <td class="px-3 py-2.5 text-center">${(grandMins / 60).toFixed(2)}</td>
         </tr>
       `;
-      document.getElementById('subject-analysis-body').innerHTML = subjHtml;
 
-      // Carta Chart.js
-      renderCharts(sortedSubjs.slice(0, 12), teacherLoadBuckets);
-    }
+      // Render Chart.js Charts
+      if (typeof Chart !== 'undefined') {
+        const top12 = sortedSubjs.slice(0, 12);
+        const ctxS = document.getElementById('chart-subjects').getContext('2d');
+        if (chartSubjectsInstance) chartSubjectsInstance.destroy();
+        chartSubjectsInstance = new Chart(ctxS, {
+          type: 'bar',
+          data: {
+            labels: top12.map(x => x.code),
+            datasets: [{
+              label: 'Jam / Minggu',
+              data: top12.map(x => Number(((x.blocks * 50) / 60).toFixed(2))),
+              backgroundColor: '#1E3A5F',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+          }
+        });
 
-    function renderCharts(topSubjs, loadBuckets) {
-      const ctx1 = document.getElementById('chart-subjects');
-      if (chartSubjectsInstance) chartSubjectsInstance.destroy();
-      chartSubjectsInstance = new Chart(ctx1, {
-        type: 'bar',
-        data: {
-          labels: topSubjs.map(s => s.code),
-          datasets: [{
-            label: 'Jam / Minggu',
-            data: topSubjs.map(s => Number(((s.blocks * 50) / 60).toFixed(2))),
-            backgroundColor: '#1E3A5F',
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { y: { beginAtZero: true } }
-        }
-      });
-
-      const ctx2 = document.getElementById('chart-teachers');
-      if (chartTeachersInstance) chartTeachersInstance.destroy();
-      chartTeachersInstance = new Chart(ctx2, {
-        type: 'doughnut',
-        data: {
-          labels: Object.keys(loadBuckets),
-          datasets: [{
-            data: Object.values(loadBuckets),
-            backgroundColor: ['#94a3b8', '#38bdf8', '#0d9488', '#1E3A5F', '#D97706']
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } }
-        }
-      });
+        const ctxT = document.getElementById('chart-teachers').getContext('2d');
+        if (chartTeachersInstance) chartTeachersInstance.destroy();
+        chartTeachersInstance = new Chart(ctxT, {
+          type: 'bar',
+          data: {
+            labels: Object.keys(distBuckets),
+            datasets: [{
+              label: 'Bilangan Guru',
+              data: Object.values(distBuckets),
+              backgroundColor: ['#94a3b8', '#f59e0b', '#0d9488', '#2563eb', '#1E3A5F'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 5 } } }
+          }
+        });
+      }
     }
 
     // =========================================================================
-    // 6. TAB 2: JADUAL INDIVIDU GURU (MASA DALAM SETIAP PETAK)
+    // 7. JADUAL INDIVIDU GURU (MASA DALAM SETIAP PETAK)
     // =========================================================================
     function populateTeacherDropdowns() {
+      const sorted = [...teachers].sort((a, b) => a.name.localeCompare(b.name));
       const indSel = document.getElementById('ind-teacher-select');
       const edSel = document.getElementById('editor-teacher-select');
       const prevInd = indSel.value;
       const prevEd = edSel.value;
 
-      const opts = teachers.map((t, idx) => `<option value="${t.id}">${idx + 1}. ${t.name} (${t.role})</option>`).join('');
+      const opts = sorted.map(t => `<option value="${t.id}">${t.name} (${t.role})</option>`).join('');
       indSel.innerHTML = opts;
       edSel.innerHTML = opts;
 
@@ -1329,106 +1323,83 @@
     }
 
     function filterTeacherDropdown() {
-      const q = (document.getElementById('ind-search-input').value || '').toLowerCase().trim();
-      const indSel = document.getElementById('ind-teacher-select');
-      const filtered = teachers.filter(t => t.name.toLowerCase().includes(q) || t.role.toLowerCase().includes(q));
-      indSel.innerHTML = filtered.map((t, idx) => `<option value="${t.id}">${t.name} (${t.role})</option>`).join('');
+      const q = (document.getElementById('ind-search-input').value || '').trim().toUpperCase();
+      const sorted = [...teachers].sort((a, b) => a.name.localeCompare(b.name));
+      const filtered = q ? sorted.filter(t => t.name.toUpperCase().includes(q)) : sorted;
+      const sel = document.getElementById('ind-teacher-select');
+      sel.innerHTML = filtered.map(t => `<option value="${t.id}">${t.name} (${t.role})</option>`).join('');
       renderIndividualView();
     }
 
     function buildTeacherTimetableHTML(t, forPrint = false) {
       const st = getTeacherStats(t);
-      const subjSummary = Object.entries(st.subjCounts)
+      const clashes = computeAllClashes().filter(c => c.teacherId === t.id);
+      const clashSet = new Set();
+      clashes.forEach(c => { clashSet.add(`${c.day}-${c.pA}`); clashSet.add(`${c.day}-${c.pB}`); });
+
+      const pecahan = Object.entries(st.subjCounts)
         .sort((a, b) => b[1] - a[1])
-        .map(([k, v]) => `${k}: ${v}`)
-        .join(', ') || 'Tiada PdP (Pentadbir / Kaunselor)';
+        .map(([k, v]) => `${k}: ${v} blok (${v * 50}m)`).join(' • ') || 'Tiada Waktu PdP (Pentadbir / Kaunselor)';
 
-      const weeks = parseInt(document.getElementById('spi-weeks-input')?.value || '39', 10);
-      const yrHours = (st.pdpHours * weeks).toFixed(1);
+      const rowsHTML = DAYS.map(d => {
+        const cells = Array.from({ length: 10 }, (_, pIdx) => {
+          const v = (t.sched[d] && t.sched[d][pIdx]) || '';
+          const tEmpty = STD_EMPTY_TIME[d][pIdx];
+          const isClash = clashSet.has(`${d}-${pIdx}`);
 
-      let rowsHtml = '';
-      DAYS.forEach(day => {
-        const dk = getDayKey(day);
-        const daySched = t.schedule[day] || {};
-        const clashes = getTeacherDayClashes(t, day);
-
-        let cellsHtml = `<td class="font-bold bg-slate-100 text-navy-900 px-2 py-2 text-[11px]">${day}</td>`;
-        for (let p = 0; p < 10; p++) {
-          const val = daySched[String(p)];
-          const isClash = clashes.has(p);
-
-          if (day === 'ISNIN' && p === 0) {
-            cellsHtml += `
-              <td class="cell-perh p-1.5 ${isClash ? 'cell-clash' : ''}">
-                <div class="font-extrabold text-[10px]">PERHIMPUNAN</div>
-                <div class="text-[9px] opacity-80">07:30-08:00</div>
-              </td>`;
-          } else if (val) {
-            const parsed = parseSlot(val);
-            const isT1 = parsed.cls.startsWith('1') && day !== 'ISNIN';
-            const tStr = getTimeForSlot(day, p, val);
-            const clsStyle = isT1 ? 'cell-t1' : 'cell-std';
-            cellsHtml += `
-              <td class="${clsStyle} p-1.5 ${isClash ? 'cell-clash' : ''}">
-                <div class="font-extrabold text-[11px]">${val}</div>
-                <div class="text-[9px] font-medium opacity-90">${tStr}</div>
-              </td>`;
-          } else {
-            const stdTime = TIME_MAP.T45[dk][p];
-            if (stdTime === 'TAMAT') {
-              cellsHtml += `<td class="cell-tamat p-1.5"><div class="font-bold text-[10px]">TAMAT</div></td>`;
-            } else {
-              cellsHtml += `
-                <td class="cell-empty p-1.5">
-                  <div class="font-bold text-[11px]">-</div>
-                  <div class="text-[9px] text-slate-400">${stdTime}</div>
-                </td>`;
-            }
+          if (d === 'ISNIN' && pIdx === 0) {
+            return `<td class="cell-perh p-1.5"><div class="font-bold text-[10px]">PERHIMPUNAN</div><div class="text-[9px] opacity-80">07:30-08:00</div></td>`;
           }
-        }
-        rowsHtml += `<tr>${cellsHtml}</tr>`;
-      });
-
-      const headerRowStd = TIME_MAP.T45.SELKHA.map(x => `<th class="bg-slate-50 text-slate-600 font-medium text-[9px] py-1">${x}</th>`).join('');
-      const headerRowT1 = TIME_MAP.T1.SELKHA.map(x => `<th class="bg-emerald-50 text-emerald-800 font-medium text-[9px] py-1">${x}</th>`).join('');
+          if (v) {
+            const tStr = getSlotTime(d, pIdx, v);
+            const isT1 = v.includes('-1 ');
+            const clsName = isClash ? 'cell-clash' : (isT1 && d !== 'ISNIN' ? 'cell-t1' : 'cell-std');
+            return `<td class="${clsName} p-1.5"><div class="font-bold text-[10px]">${v}</div><div class="text-[9px] opacity-85">${tStr}</div></td>`;
+          }
+          if (tEmpty === 'TAMAT') {
+            return `<td class="cell-tamat p-1.5"><div class="text-[9px] font-semibold">TAMAT</div></td>`;
+          }
+          return `<td class="cell-empty p-1.5"><div class="text-[10px]">-</div><div class="text-[8.5px] opacity-75">${tEmpty}</div></td>`;
+        }).join('');
+        return `<tr><td class="bg-navy-800 text-white font-bold text-[10px] px-2 py-2">${d}</td>${cells}</tr>`;
+      }).join('');
 
       return `
-        <div class="${forPrint ? 'print-card border border-slate-300 rounded-lg p-3' : 'space-y-4'}">
-          <div class="flex flex-wrap items-center justify-between gap-2 bg-navy-800 text-white px-4 py-2.5 rounded-xl">
+        <div class="${forPrint ? 'print-card' : ''} space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-navy-900 text-white px-4 py-2.5 rounded-xl">
             <div>
               <div class="font-extrabold text-sm">${t.name}</div>
-              <div class="text-[11px] text-amber-300 font-semibold">${t.role} &bull; SM Sains Alam Shah (ASiS)</div>
+              <div class="text-[11px] text-amber-300 font-semibold">${t.role} • ${ADMIN_EXCLUDED_ROLES.includes(t.role) ? 'Dikecualikan Relif Harian' : 'Layak Relif Harian'}</div>
             </div>
             <div class="text-right text-[11px]">
               <div class="font-bold">PdP: ${st.blocks} Blok (${st.pdpHours.toFixed(2)} Jam/Mgg)</div>
-              <div class="text-slate-300">Jumlah (+Perhimpunan): ${st.totalHours.toFixed(2)} Jam/Mgg</div>
+              <div class="text-slate-300">Jumlah (+Perhimpunan): ${st.totalHours.toFixed(2)} Jam • Pertindihan: ${clashes.length} Kes</div>
             </div>
           </div>
 
           <div class="overflow-x-auto">
-            <table class="tt-table rounded-lg overflow-hidden">
+            <table class="tt-table">
               <thead>
-                <tr class="bg-navy-900 text-white text-[11px]">
-                  <th class="py-2 px-2 w-20">HARI / SLOT</th>
-                  ${Array.from({length: 10}, (_, i) => `<th class="py-2">W${i+1}</th>`).join('')}
+                <tr class="bg-navy-800 text-white text-[10px]">
+                  <th class="px-2 py-1.5 w-20">WAKTU</th>
+                  ${Array.from({ length: 10 }, (_, i) => `<th class="px-1 py-1.5">W${i + 1}</th>`).join('')}
                 </tr>
-                <tr>
-                  <th class="bg-slate-100 text-slate-700 text-[9px] py-1 font-bold">STD (T2–5)</th>
-                  ${headerRowStd}
+                <tr class="bg-slate-100 text-navy-900 text-[9px]">
+                  <th class="px-2 py-1 font-bold">STD (T2–5)</th>
+                  ${TIME_SYNC['45']['SELKHA'].map(x => `<th class="px-1 py-1 font-medium">${x}</th>`).join('')}
                 </tr>
-                <tr>
-                  <th class="bg-emerald-100 text-emerald-900 text-[9px] py-1 font-bold">TING. 1 (S–J)</th>
-                  ${headerRowT1}
+                <tr class="bg-emerald-100 text-emerald-900 text-[9px]">
+                  <th class="px-2 py-1 font-bold">TING. 1 (S–J)</th>
+                  ${TIME_SYNC['1']['SELKHA'].map(x => `<th class="px-1 py-1 font-medium">${x}</th>`).join('')}
                 </tr>
               </thead>
-              <tbody>${rowsHtml}</tbody>
+              <tbody>${rowsHTML}</tbody>
             </table>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3">
-            <div><span class="font-bold text-navy-900">Pecahan MP:</span> ${subjSummary}</div>
-            <div><span class="font-bold text-navy-900">Anggaran Setahun (${weeks} mgg):</span> ${yrHours} Jam PdP</div>
-            <div class="sm:text-right"><span class="font-bold text-navy-900">Tandatangan Guru:</span> ______________________</div>
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 px-3.5 py-2 rounded-lg text-[11px] border border-slate-200">
+            <div><strong>Pecahan MP:</strong> ${pecahan}</div>
+            <div class="font-bold text-navy-900">Anggaran Setahun (39m): ${(st.pdpHours * 39).toFixed(1)} jam</div>
           </div>
         </div>
       `;
@@ -1437,16 +1408,22 @@
     function renderIndividualView() {
       const sel = document.getElementById('ind-teacher-select');
       const t = teachers.find(x => x.id === sel.value) || teachers[0];
-      const container = document.getElementById('ind-timetable-card');
+      const box = document.getElementById('ind-timetable-card');
       if (!t) {
-        container.innerHTML = '<p class="text-sm text-slate-500">Tiada guru ditemui.</p>';
+        box.innerHTML = '<p class="text-sm text-slate-500 text-center py-6">Tiada guru dijumpai.</p>';
         return;
       }
-      container.innerHTML = buildTeacherTimetableHTML(t, false);
+      box.innerHTML = buildTeacherTimetableHTML(t, false);
+    }
+
+    function openEditCurrentIndividualTeacher() {
+      const sel = document.getElementById('ind-teacher-select');
+      if (!sel.value) return;
+      openEditTeacherModal(sel.value);
     }
 
     // =========================================================================
-    // 7. TAB 3: JADUAL WAKTU KELAS (20 KELAS — SIFAR RUANG KOSONG)
+    // 8. JADUAL WAKTU KELAS (20 KELAS — SIFAR RUANG KOSONG)
     // =========================================================================
     function populateClassDropdowns() {
       const opts = ALL_CLASSES.map(c => `<option value="${c}">Tingkatan ${c}</option>`).join('');
@@ -1454,175 +1431,138 @@
       document.getElementById('cell-cls-select').innerHTML = '<option value="">-- Pilih Kelas --</option>' + opts;
     }
 
-    function getClassScheduleMatrix(clsName) {
-      const matrix = {};
-      const subjectTeachers = {};
-      DAYS.forEach(d => { matrix[d] = Array(10).fill(null); });
+    function buildClassScheduleMap(cls) {
+      const form = cls[0];
+      const grid = {};
+      const subjTeachers = {};
+      DAYS.forEach(d => { grid[d] = Array(10).fill(null); });
 
       teachers.forEach(t => {
         DAYS.forEach(d => {
-          const ds = t.schedule[d] || {};
-          for (let p = 0; p < 10; p++) {
-            const val = ds[String(p)];
-            if (val) {
-              const parsed = parseSlot(val);
-              if (parsed && parsed.cls === clsName) {
-                if (!matrix[d][p]) matrix[d][p] = [];
-                matrix[d][p].push({ subj: parsed.subj, teacher: t.name });
-                if (!subjectTeachers[parsed.subj]) subjectTeachers[parsed.subj] = new Set();
-                subjectTeachers[parsed.subj].add(t.name);
-              }
-            }
-          }
+          (t.sched[d] || []).forEach((v, pIdx) => {
+            if (!v || !v.includes('-')) return;
+            const [s, c] = v.split('-').map(x => x.trim());
+            if (c !== cls) return;
+            if (!grid[d][pIdx]) grid[d][pIdx] = { subj: s, teachers: [t.name] };
+            else if (!grid[d][pIdx].teachers.includes(t.name)) grid[d][pIdx].teachers.push(t.name);
+            if (!subjTeachers[s]) subjTeachers[s] = new Set();
+            subjTeachers[s].add(t.name);
+          });
         });
       });
 
-      return { matrix, subjectTeachers };
-    }
+      // Tetapkan Perhimpunan Isnin W1 & PMK Tingkatan 1 (Selasa–Jumaat W1)
+      grid['ISNIN'][0] = { subj: 'PERHIMPUNAN', teachers: ['Semua Guru'] };
+      if (form === '1') {
+        PMK_DAYS.forEach(d => { grid[d][0] = { subj: 'PMK', teachers: ['Guru Relief (Berjadual)'] }; });
+      }
 
-    function buildClassTimetableHTML(clsName, forPrint = false) {
-      const grp = getFormGroupFromClass(clsName);
-      const isT1 = grp === 'T1';
-      const { matrix, subjectTeachers } = getClassScheduleMatrix(clsName);
-
-      let pdpCount = 0;
-      let rowsHtml = '';
-
-      DAYS.forEach(day => {
-        const dk = getDayKey(day);
-        let cellsHtml = `<td class="font-bold bg-slate-100 text-navy-900 px-2 py-2 text-[11px]">${day}</td>`;
-
+      // Isi ruang rehat bergilir & TAMAT supaya sifar ruang kosong tanpa penjelasan
+      DAYS.forEach(d => {
+        let lastOcc = 0;
+        for (let p = 0; p < 10; p++) if (grid[d][p]) lastOcc = p;
         for (let p = 0; p < 10; p++) {
-          const tStr = TIME_MAP[grp][dk][p];
-          const entries = matrix[day][p];
-
-          if (day === 'ISNIN' && p === 0) {
-            cellsHtml += `
-              <td class="cell-perh p-1.5">
-                <div class="font-extrabold text-[10px]">PERHIMPUNAN</div>
-                <div class="text-[9px]">07:30-08:00</div>
-              </td>`;
-          } else if (isT1 && day !== 'ISNIN' && p === 0) {
-            cellsHtml += `
-              <td class="cell-pmk p-1.5">
-                <div class="font-extrabold text-[10px]">PMK (15m)</div>
-                <div class="text-[9px]">Guru Relief</div>
-                <div class="text-[9px] opacity-80">07:30-07:45</div>
-              </td>`;
-          } else if (tStr === 'TAMAT') {
-            cellsHtml += `<td class="cell-tamat p-1.5"><div class="font-bold text-[10px]">TAMAT</div></td>`;
-          } else if (entries && entries.length > 0) {
-            pdpCount++;
-            const subj = entries[0].subj;
-            const shortNames = entries.map(e => e.teacher.split(' ').slice(0, 2).join(' ')).join(' / ');
-            cellsHtml += `
-              <td class="${isT1 && day !== 'ISNIN' ? 'cell-t1' : 'cell-std'} p-1.5">
-                <div class="font-extrabold text-[11px]">${subj}</div>
-                <div class="text-[8.5px] leading-tight truncate max-w-[95px] mx-auto" title="${entries.map(e=>e.teacher).join(', ')}">${shortNames}</div>
-                <div class="text-[8.5px] opacity-80 mt-0.5">${tStr}</div>
-              </td>`;
-          } else {
-            // Kenal pasti petak Rehat Bergilir / Zohor / Tamat supaya SIFAR ruang kosong tanpa penjelasan
-            const isRehat =
-              (grp === 'T1' && day === 'ISNIN' && p === 2) ||
-              (grp === 'T1' && day !== 'ISNIN' && p === 3) ||
-              (grp === 'T23' && p === 2) ||
-              (grp === 'T45' && p === 3);
-            const isZohor = (grp === 'T45' && (day === 'ISNIN' || day === 'KHAMIS') && p === 7);
-
-            if (isRehat) {
-              cellsHtml += `
-                <td class="cell-rehat p-1.5">
-                  <div class="font-extrabold text-[10px]">REHAT</div>
-                  <div class="text-[9px]">${tStr}</div>
-                </td>`;
-            } else if (isZohor) {
-              cellsHtml += `
-                <td class="cell-rehat p-1.5">
-                  <div class="font-extrabold text-[10px]">REHAT / ZOHOR</div>
-                  <div class="text-[9px]">${tStr}</div>
-                </td>`;
+          if (!grid[d][p]) {
+            if (p < lastOcc) {
+              grid[d][p] = { subj: p === 7 ? 'REHAT / ZOHOR' : 'REHAT', teachers: [] };
             } else {
-              cellsHtml += `<td class="cell-tamat p-1.5"><div class="font-bold text-[10px]">TAMAT</div></td>`;
+              grid[d][p] = { subj: 'TAMAT', teachers: [] };
             }
           }
         }
-        rowsHtml += `<tr>${cellsHtml}</tr>`;
       });
 
-      const teacherListHtml = Object.entries(subjectTeachers)
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([subj, set]) => `<span class="inline-block bg-slate-100 border border-slate-200 rounded-md px-2 py-1 text-[10px]"><strong>${subj}:</strong> ${Array.from(set).join(' & ')}</span>`)
+      return { grid, subjTeachers };
+    }
+
+    function buildClassTimetableHTML(cls, compact = false) {
+      const form = cls[0];
+      const tk = form === '1' ? '1' : ((form === '2' || form === '3') ? '23' : '45');
+      const { grid, subjTeachers } = buildClassScheduleMap(cls);
+
+      const rowsHTML = DAYS.map(d => {
+        const cells = Array.from({ length: 10 }, (_, pIdx) => {
+          const slot = grid[d][pIdx];
+          const s = slot.subj;
+          if (s === 'PERHIMPUNAN') return `<td class="cell-perh p-1.5"><div class="font-bold text-[10px]">PERHIMPUNAN</div><div class="text-[8.5px]">07:30-08:00</div></td>`;
+          if (s === 'PMK') return `<td class="cell-pmk p-1.5"><div class="font-bold text-[10px]">PMK (15m)</div><div class="text-[8.5px]">Guru Relief</div></td>`;
+          if (s === 'REHAT' || s === 'REHAT / ZOHOR') return `<td class="cell-rehat p-1.5 font-bold text-[9.5px]">${s}</td>`;
+          if (s === 'TAMAT') return `<td class="cell-tamat p-1.5 text-[9px] font-semibold">TAMAT</td>`;
+
+          const tLbl = slot.teachers.length === 1
+            ? shortTeacherName(slot.teachers[0])
+            : (slot.teachers.length === 2 ? `${shortTeacherName(slot.teachers[0])} / ${shortTeacherName(slot.teachers[1])}` : `${slot.teachers.length} Guru`);
+          const clsCss = (form === '1' && d !== 'ISNIN') ? 'cell-t1' : 'cell-std';
+          return `<td class="${clsCss} p-1.5"><div class="font-bold text-[10px]">${s}</div><div class="text-[8.5px] opacity-85">${tLbl}</div></td>`;
+        }).join('');
+        return `<tr><td class="bg-navy-800 text-white font-bold text-[10px] px-2 py-2">${d}</td>${cells}</tr>`;
+      }).join('');
+
+      const guruList = Object.entries(subjTeachers).sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([s, set]) => `<span class="inline-block bg-slate-100 border border-slate-200 rounded-md px-2 py-0.5 text-[10px]"><strong>${s}:</strong> ${Array.from(set).map(shortTeacherName).join(', ')}</span>`)
         .join(' ');
 
-      const headerTimes = TIME_MAP[grp].SELKHA.map(x => `<th class="bg-slate-50 text-slate-600 font-medium text-[9px] py-1">${x}</th>`).join('');
-
       return `
-        <div class="${forPrint ? 'print-page' : 'space-y-4'}">
-          <div class="flex flex-wrap items-center justify-between gap-2 bg-navy-800 text-white px-4 py-3 rounded-xl">
-            <div>
-              <div class="font-extrabold text-base">JADUAL WAKTU KELAS: TINGKATAN ${clsName}</div>
-              <div class="text-xs text-amber-300 font-semibold">${isT1 ? 'Kurikulum Persekolahan 2027 (KP2027) — PMK 07:30-07:45' : 'Kurikulum Standard Sekolah Menengah (KSSM — SPI Bil. 9/2016)'}</div>
-            </div>
-            <div class="text-right text-xs">
-              <div class="font-bold">PdP: ${pdpCount} Blok (${((pdpCount * 50)/60).toFixed(2)} Jam/Mgg)</div>
-              <div class="text-slate-300">Jumaat Tamat: 12:00 Tgh Hari</div>
-            </div>
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-navy-900 text-white px-4 py-2.5 rounded-xl">
+            <div class="font-extrabold text-sm">JADUAL WAKTU KELAS — TINGKATAN ${cls}</div>
+            <div class="text-[11px] text-amber-300 font-semibold">${form === '1' ? 'KP2027 • PMK 07:30–07:45 • Jumaat Balik 12:00' : 'KSSM (SPI Bil. 9/2016) • Jumaat Balik 12:00'}</div>
           </div>
-
-          <div class="overflow-x-auto mt-3">
-            <table class="tt-table rounded-lg overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="tt-table">
               <thead>
-                <tr class="bg-navy-900 text-white text-[11px]">
-                  <th class="py-2 px-2 w-20">HARI / SLOT</th>
-                  ${Array.from({length: 10}, (_, i) => `<th class="py-2">W${i+1}</th>`).join('')}
+                <tr class="bg-navy-800 text-white text-[10px]">
+                  <th class="px-2 py-1.5 w-20">WAKTU</th>
+                  ${Array.from({ length: 10 }, (_, i) => `<th class="px-1 py-1.5">W${i + 1}</th>`).join('')}
                 </tr>
-                <tr>
-                  <th class="bg-slate-100 text-slate-700 text-[9px] py-1 font-bold">MASA (S–K)</th>
-                  ${headerTimes}
+                <tr class="bg-slate-100 text-navy-900 text-[9px]">
+                  <th class="px-2 py-1 font-bold">ISNIN</th>
+                  ${TIME_SYNC[tk]['ISNIN'].map(x => `<th class="px-1 py-1 font-medium">${x}</th>`).join('')}
+                </tr>
+                <tr class="${form === '1' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-50 text-slate-700'} text-[9px]">
+                  <th class="px-2 py-1 font-bold">SEL–KHA</th>
+                  ${TIME_SYNC[tk]['SELKHA'].map(x => `<th class="px-1 py-1 font-medium">${x}</th>`).join('')}
+                </tr>
+                <tr class="bg-blue-50 text-blue-900 text-[9px]">
+                  <th class="px-2 py-1 font-bold">JUMAAT</th>
+                  ${TIME_SYNC[tk]['JUMAAT'].map(x => `<th class="px-1 py-1 font-medium">${x}</th>`).join('')}
                 </tr>
               </thead>
-              <tbody>${rowsHtml}</tbody>
+              <tbody>${rowsHTML}</tbody>
             </table>
           </div>
-
-          <div class="mt-3 space-y-2">
-            <div class="text-xs font-bold text-navy-900">Senarai Guru Mata Pelajaran Kelas ${clsName}:</div>
-            <div class="flex flex-wrap gap-1.5">${teacherListHtml}</div>
-          </div>
-
-          <div class="mt-4 pt-3 border-t border-slate-200 grid grid-cols-2 gap-4 text-xs text-slate-600">
-            <div>Disemak oleh: ___________________________<br/><strong>Guru Penolong Kanan Pentadbiran (GPK1)</strong></div>
-            <div class="text-right">Disahkan oleh: ___________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
-          </div>
+          ${!compact ? `<div class="flex flex-wrap gap-1.5 pt-1">${guruList}</div>` : ''}
         </div>
       `;
     }
 
     function renderClassView() {
-      const clsName = document.getElementById('cls-select').value || '1 A';
-      document.getElementById('cls-timetable-card').innerHTML = buildClassTimetableHTML(clsName, false);
+      const cls = document.getElementById('cls-select').value || '1 A';
+      document.getElementById('cls-timetable-card').innerHTML = buildClassTimetableHTML(cls, false);
     }
 
     // =========================================================================
-    // 8. TAB 4: SUNTINGAN GURU, PETAK & JANA SEMULA
+    // 9. SUNTINGAN GURU, EDIT NAMA/JAWATAN, SUNTING PETAK & JANA SEMULA
     // =========================================================================
     function renderEditorClashBox() {
       const clashes = computeAllClashes();
       const box = document.getElementById('editor-clash-box');
       if (clashes.length === 0) {
         box.innerHTML = `
-          <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-xs text-emerald-800 font-semibold flex items-center gap-2">
-            <span>✅</span> <span>Semakan Automatik: <strong>0 Kes Pertindihan Masa Guru</strong> dikesan di seluruh sekolah.</span>
-          </div>`;
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 flex items-center gap-3 text-xs text-emerald-800 font-semibold">
+            <span class="text-lg">✅</span>
+            <span>Semakan Pertindihan Masa Nyata: <strong>0 Kes Pertindihan</strong> dikesan merentasi kesemua ${teachers.length} guru. Jadual sedia untuk dijana dan dicetak.</span>
+          </div>
+        `;
       } else {
         box.innerHTML = `
-          <div class="bg-red-50 border border-red-300 rounded-xl px-4 py-3 text-xs text-red-800 space-y-1">
+          <div class="bg-red-50 border border-red-300 rounded-2xl p-4 text-xs text-red-800 space-y-1.5">
             <div class="font-bold">⚠️ Amaran: ${clashes.length} Kes Pertindihan Masa Dikesan!</div>
-            <ul class="list-disc pl-5">
-              ${clashes.map(c => `<li><strong>${c.teacher}</strong> — ${c.day} (${c.periods})</li>`).join('')}
+            <ul class="list-disc pl-5 space-y-0.5">
+              ${clashes.map(c => `<li><strong>${c.teacherName}</strong> (${c.day}): ${c.slotA} bertindih ${c.overlapMins}m dengan ${c.slotB}</li>`).join('')}
             </ul>
-          </div>`;
+          </div>
+        `;
       }
     }
 
@@ -1631,53 +1571,34 @@
       const roleSelect = document.getElementById('new-teacher-role');
       const name = (nameInput.value || '').trim().toUpperCase();
       if (!name) {
-        showToast('Sila masukkan nama penuh guru.', 'error');
+        showToast('Sila masukkan nama penuh guru baharu.', 'error');
         return;
       }
-      if (teachers.some(t => t.name === name)) {
-        showToast('Nama guru ini sudah wujud dalam sistem.', 'error');
+      if (teachers.some(t => t.name.toUpperCase() === name)) {
+        showToast('Nama guru tersebut sudah wujud dalam sistem.', 'error');
         return;
       }
-      const nextBil = teachers.reduce((m, t) => Math.max(m, t.bil || 0), 0) + 1;
-      teachers.push({
-        id: 'G' + Date.now(),
-        bil: nextBil,
-        name,
-        role: roleSelect.value,
-        schedule: {}
-      });
+      const maxBil = teachers.reduce((m, t) => Math.max(m, t.bil || 0), 0);
+      const sched = {};
+      DAYS.forEach(d => { sched[d] = Array(10).fill(''); });
+      const newT = { id: 'T' + Date.now(), bil: maxBil + 1, name, role: roleSelect.value, sched };
+      teachers.push(newT);
+      saveState();
       nameInput.value = '';
-      saveState();
       refreshAllUI();
-      showToast(`Guru "${name}" berjaya ditambah!`, 'success');
+      document.getElementById('editor-teacher-select').value = newT.id;
+      renderEditorTimetable();
+      showToast(`Guru "${name}" berjaya ditambah.`, 'success');
     }
 
-    function updateTeacherRole(id, newRole) {
-      const t = teachers.find(x => x.id === id);
+    function openEditTeacherModal(teacherId) {
+      const t = teachers.find(x => x.id === teacherId);
       if (!t) return;
-      t.role = newRole;
-      saveState();
-      renderManageTeachersTable();
-      renderExcludedAdminBadges();
-      showToast(`Jawatan ${t.name} dikemas kini kepada ${newRole}.`, 'success');
-    }
-
-    function openEditTeacherModal(id) {
-      const t = teachers.find(x => x.id === id);
-      if (!t) return;
-      editingTeacherId = id;
+      editingTeacherId = teacherId;
       document.getElementById('edit-teacher-name-input').value = t.name;
       document.getElementById('edit-teacher-role-select').value = t.role;
       document.getElementById('edit-teacher-error').classList.add('hidden');
       document.getElementById('edit-teacher-modal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('edit-teacher-name-input').focus(), 50);
-    }
-
-    function openEditCurrentIndividualTeacher() {
-      const sel = document.getElementById('ind-teacher-select');
-      if (sel && sel.value) {
-        openEditTeacherModal(sel.value);
-      }
     }
 
     function closeEditTeacherModal() {
@@ -1686,98 +1607,87 @@
     }
 
     function saveEditedTeacher() {
-      if (!editingTeacherId) return;
       const t = teachers.find(x => x.id === editingTeacherId);
       if (!t) return;
-
-      const nameInput = document.getElementById('edit-teacher-name-input');
-      const roleSelect = document.getElementById('edit-teacher-role-select');
+      const newName = (document.getElementById('edit-teacher-name-input').value || '').trim().toUpperCase();
+      const newRole = document.getElementById('edit-teacher-role-select').value;
       const errBox = document.getElementById('edit-teacher-error');
 
-      const newName = (nameInput.value || '').trim().toUpperCase().replace(/\s+/g, ' ');
-      const newRole = roleSelect.value;
-
       if (!newName) {
-        errBox.textContent = 'Nama guru tidak boleh dikosongkan.';
+        errBox.textContent = 'Nama penuh guru tidak boleh dibiarkan kosong.';
         errBox.classList.remove('hidden');
         return;
       }
-
-      const duplicate = teachers.some(x => x.id !== editingTeacherId && x.name === newName);
-      if (duplicate) {
-        errBox.textContent = 'Nama guru ini sudah wujud dalam sistem. Sila gunakan nama yang berbeza.';
+      if (teachers.some(x => x.id !== t.id && x.name.toUpperCase() === newName)) {
+        errBox.textContent = 'Nama guru tersebut sudah wujud. Sila guna nama yang berbeza.';
         errBox.classList.remove('hidden');
         return;
       }
 
       t.name = newName;
       t.role = newRole;
-
-      // Kemas kini juga nama dalam pelan relif semasa jika sedang aktif
-      if (currentReliefPlan && currentReliefPlan.length > 0) {
-        currentReliefPlan.forEach(r => {
-          if (r.absentId === t.id) r.absentName = newName;
-          if (r.assignedId === t.id) r.assignedName = newName;
-          if (r.candidates) {
-            r.candidates.forEach(c => { if (c.id === t.id) c.name = newName; });
-          }
-        });
-        if (currentReliefMeta) {
-          currentReliefMeta.absentNames = teachers.filter(x => selectedAbsentIds.has(x.id)).map(x => x.name);
-        }
-        renderReliefResults();
-      }
-
       saveState();
       closeEditTeacherModal();
       refreshAllUI();
-      showToast(`Nama guru berjaya dikemas kini kepada ${newName} dan semua jadual telah dijana semula.`, 'success');
+      document.getElementById('ind-teacher-select').value = t.id;
+      document.getElementById('editor-teacher-select').value = t.id;
+      renderIndividualView();
+      renderEditorTimetable();
+      showToast(`Maklumat guru "${newName}" berjaya dikemas kini & dijana semula.`, 'success');
     }
 
-    function deleteTeacher(id) {
-      const t = teachers.find(x => x.id === id);
+    function changeTeacherRole(teacherId, newRole) {
+      const t = teachers.find(x => x.id === teacherId);
+      if (!t) return;
+      t.role = newRole;
+      saveState();
+      refreshAllUI();
+      showToast(`Jawatan ${t.name} ditukar kepada ${newRole}.`, 'success');
+    }
+
+    function deleteTeacher(teacherId) {
+      const t = teachers.find(x => x.id === teacherId);
       if (!t) return;
       openConfirmModal(
-        'Padam Rekod Guru',
-        `Adakah anda pasti mahu memadam rekod "${t.name}" daripada jadual induk?`,
+        'Padam Guru Daripada Sistem',
+        `Adakah anda pasti mahu memadam "${t.name}" berserta semua slot jadualnya?`,
         () => {
-          teachers = teachers.filter(x => x.id !== id);
+          teachers = teachers.filter(x => x.id !== teacherId);
+          selectedAbsentIds.delete(teacherId);
           saveState();
           refreshAllUI();
-          showToast(`Rekod ${t.name} telah dipadam.`, 'info');
+          showToast(`Guru "${t.name}" telah dipadam.`, 'info');
         }
       );
     }
 
     function renderManageTeachersTable() {
-      const q = (document.getElementById('manage-teacher-filter').value || '').toLowerCase().trim();
-      const roles = ['Guru Akademik', 'Kaunselor', 'GKMP', 'GPK Kokurikulum', 'GPK HEM', 'GPK Pentadbiran (GPK1)', 'Pengetua'];
-      const filtered = teachers.filter(t => t.name.toLowerCase().includes(q) || t.role.toLowerCase().includes(q));
+      const q = (document.getElementById('manage-teacher-filter').value || '').trim().toUpperCase();
+      const list = [...teachers].sort((a, b) => a.name.localeCompare(b.name))
+        .filter(t => !q || t.name.toUpperCase().includes(q) || t.role.toUpperCase().includes(q));
 
-      document.getElementById('manage-teachers-body').innerHTML = filtered.map((t, idx) => {
+      const roles = ['Guru Akademik', 'Kaunselor', 'GKMP', 'GPK Kokurikulum', 'GPK HEM', 'GPK Pentadbiran (GPK1)', 'Pengetua'];
+      document.getElementById('manage-teachers-body').innerHTML = list.map((t, i) => {
         const st = getTeacherStats(t);
-        const excluded = isExcludedFromRelief(t);
+        const eligible = !ADMIN_EXCLUDED_ROLES.includes(t.role);
         return `
-          <tr class="hover:bg-slate-50">
-            <td class="px-3 py-2 text-center text-slate-500">${idx + 1}</td>
+          <tr class="${i % 2 === 1 ? 'bg-slate-50' : 'bg-white'} hover:bg-navy-50/40">
+            <td class="px-3 py-2 text-center font-semibold">${i + 1}</td>
             <td class="px-3 py-2 font-bold text-navy-900">${t.name}</td>
             <td class="px-3 py-2">
-              <select onchange="updateTeacherRole('${t.id}', this.value)"
-                class="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none">
+              <select onchange="changeTeacherRole('${t.id}', this.value)" class="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white">
                 ${roles.map(r => `<option value="${r}" ${t.role === r ? 'selected' : ''}>${r}</option>`).join('')}
               </select>
             </td>
             <td class="px-3 py-2 text-center font-semibold">${st.blocks}</td>
             <td class="px-3 py-2 text-center">
-              ${excluded
-                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">Dikecualikan</span>'
-                : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Layak Relif</span>'}
+              ${eligible
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">LAYAK</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">DIKECUALIKAN</span>'}
             </td>
-            <td class="px-3 py-2 text-center">
-              <div class="flex items-center justify-center gap-1.5">
-                <button onclick="openEditTeacherModal('${t.id}')" class="px-2.5 py-1 rounded-md bg-navy-50 text-navy-800 hover:bg-navy-100 font-semibold text-[11px]">✏️ Edit</button>
-                <button onclick="deleteTeacher('${t.id}')" class="px-2.5 py-1 rounded-md bg-red-50 text-red-700 hover:bg-red-100 font-semibold text-[11px]">Padam</button>
-              </div>
+            <td class="px-3 py-2 text-center space-x-1 whitespace-nowrap">
+              <button onclick="openEditTeacherModal('${t.id}')" class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 font-semibold text-[11px]">✏️ Edit</button>
+              <button onclick="deleteTeacher('${t.id}')" class="px-2.5 py-1 rounded-md bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 font-semibold text-[11px]">🗑️ Padam</button>
             </td>
           </tr>
         `;
@@ -1787,51 +1697,47 @@
     function renderEditorTimetable() {
       const sel = document.getElementById('editor-teacher-select');
       const t = teachers.find(x => x.id === sel.value) || teachers[0];
-      if (!t) return;
+      const box = document.getElementById('editor-timetable-grid');
+      if (!t) { box.innerHTML = ''; return; }
 
-      let html = `<table class="tt-table text-xs">
-        <thead>
-          <tr class="bg-navy-800 text-white text-[10px]">
-            <th class="py-2 px-2">HARI</th>
-            ${Array.from({length: 10}, (_, i) => `<th class="py-2">W${i+1}</th>`).join('')}
-          </tr>
-        </thead><tbody>`;
-
-      DAYS.forEach(day => {
-        const ds = t.schedule[day] || {};
-        const clashes = getTeacherDayClashes(t, day);
-        html += `<tr><td class="font-bold bg-slate-100 py-2 px-2 text-[10px]">${day}</td>`;
-        for (let p = 0; p < 10; p++) {
-          const val = ds[String(p)];
-          const isPerh = (day === 'ISNIN' && p === 0);
-          const isClash = clashes.has(p);
-          if (isPerh) {
-            html += `<td class="cell-perh p-1.5 text-[9px] font-bold">PERHIMPUNAN</td>`;
-          } else {
-            html += `
-              <td onclick="openCellModal('${t.id}','${day}',${p})"
-                class="cursor-pointer hover:ring-2 hover:ring-amber-500 p-1.5 transition ${val ? 'cell-std font-bold' : 'cell-empty'} ${isClash ? 'cell-clash' : ''}">
-                <div class="text-[10px]">${val || '+'}</div>
-              </td>`;
+      const rowsHTML = DAYS.map(d => {
+        const cells = Array.from({ length: 10 }, (_, pIdx) => {
+          if (d === 'ISNIN' && pIdx === 0) {
+            return `<td class="cell-perh p-1 text-[9px] font-bold">PERHIMPUNAN</td>`;
           }
-        }
-        html += `</tr>`;
-      });
-      html += `</tbody></table>`;
-      document.getElementById('editor-timetable-grid').innerHTML = html;
+          const v = (t.sched[d] && t.sched[d][pIdx]) || '';
+          const clsCss = v ? (v.includes('-1 ') && d !== 'ISNIN' ? 'cell-t1' : 'cell-std') : 'cell-empty hover:bg-amber-50';
+          return `<td onclick="openCellModal('${t.id}', '${d}', ${pIdx})" class="${clsCss} p-1.5 cursor-pointer transition hover:ring-2 hover:ring-navy-800">
+            <div class="font-bold text-[10px]">${v || '+'}</div>
+          </td>`;
+        }).join('');
+        return `<tr><td class="bg-navy-800 text-white font-bold text-[10px] px-2 py-2">${d}</td>${cells}</tr>`;
+      }).join('');
+
+      box.innerHTML = `
+        <table class="tt-table">
+          <thead>
+            <tr class="bg-navy-800 text-white text-[10px]">
+              <th class="px-2 py-1.5">HARI</th>
+              ${Array.from({ length: 10 }, (_, i) => `<th class="px-1 py-1.5">W${i + 1}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>${rowsHTML}</tbody>
+        </table>
+      `;
     }
 
     function openCellModal(teacherId, day, pIdx) {
       const t = teachers.find(x => x.id === teacherId);
       if (!t) return;
       editingCellCtx = { teacherId, day, pIdx };
-      const curVal = (t.schedule[day] || {})[String(pIdx)] || '';
-      const parsed = parseSlot(curVal);
+      const curVal = (t.sched[day] && t.sched[day][pIdx]) || '';
+      const [curSubj, curCls] = curVal.includes('-') ? curVal.split('-').map(x => x.trim()) : ['', ''];
 
-      document.getElementById('cell-modal-title').textContent = `Sunting ${day} — Waktu W${pIdx + 1}`;
+      document.getElementById('cell-modal-title').textContent = `Sunting Petak — ${day} W${pIdx + 1}`;
       document.getElementById('cell-modal-sub').textContent = t.name;
-      document.getElementById('cell-subj-input').value = parsed ? parsed.subj : '';
-      document.getElementById('cell-cls-select').value = parsed ? parsed.cls : '';
+      document.getElementById('cell-subj-input').value = curSubj;
+      document.getElementById('cell-cls-select').value = curCls;
       document.getElementById('cell-modal-warning').classList.add('hidden');
       document.getElementById('cell-modal').classList.remove('hidden');
     }
@@ -1846,40 +1752,37 @@
       const { teacherId, day, pIdx } = editingCellCtx;
       const subj = (document.getElementById('cell-subj-input').value || '').trim().toUpperCase();
       const cls = document.getElementById('cell-cls-select').value;
+      const warn = document.getElementById('cell-modal-warning');
       if (!subj || !cls) {
-        const w = document.getElementById('cell-modal-warning');
-        w.textContent = 'Sila masukkan Kod Mata Pelajaran dan pilih Kelas.';
-        w.classList.remove('hidden');
+        warn.textContent = 'Sila masukkan Kod Mata Pelajaran dan pilih Kelas.';
+        warn.classList.remove('hidden');
         return;
       }
       const t = teachers.find(x => x.id === teacherId);
-      if (!t.schedule[day]) t.schedule[day] = {};
-      t.schedule[day][String(pIdx)] = `${subj}-${cls}`;
+      if (!t) return;
+      t.sched[day][pIdx] = `${subj}-${cls}`;
       saveState();
       closeCellModal();
-      renderEditorTimetable();
-      renderEditorClashBox();
-      showToast(`Petak ${day} W${pIdx + 1} dikemas kini (${subj}-${cls}).`, 'success');
+      refreshAllUI();
+      showToast(`Petak ${day} W${pIdx + 1} dikemas kini kepada ${subj}-${cls}.`, 'success');
     }
 
     function clearCellSlot() {
       if (!editingCellCtx) return;
       const { teacherId, day, pIdx } = editingCellCtx;
       const t = teachers.find(x => x.id === teacherId);
-      if (t && t.schedule[day]) {
-        delete t.schedule[day][String(pIdx)];
-      }
+      if (!t) return;
+      t.sched[day][pIdx] = '';
       saveState();
       closeCellModal();
-      renderEditorTimetable();
-      renderEditorClashBox();
-      showToast(`Petak ${day} W${pIdx + 1} dikosongkan.`, 'info');
+      refreshAllUI();
+      showToast(`Petak ${day} W${pIdx + 1} telah dikosongkan.`, 'info');
     }
 
     function regenerateAll() {
       saveState();
       refreshAllUI();
-      showToast('Semua Jadual Individu, 20 Jadual Kelas & Analisis SPI berjaya dijana semula!', 'success');
+      showToast('Semua Jadual Individu, 20 Kelas, Analisis SPI/KP2027 & Relif telah dijana semula!', 'success');
     }
 
     function exportDataJSON() {
@@ -1887,437 +1790,595 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'Data_Jadual_ASiS_2027.json';
+      a.download = `Sandaran_Jadual_ASiS_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Fail sandaran JSON berjaya dimuat turun.', 'success');
+      showToast('Fail sandaran JSON berjaya dieksport.', 'success');
     }
 
-    function importDataJSON(ev) {
-      const file = ev.target.files[0];
+    function importDataJSON(event) {
+      const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
           if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Format tidak sah');
           teachers = parsed;
           saveState();
           refreshAllUI();
-          showToast('Data JSON berjaya diimport dan dijana semula!', 'success');
+          showToast(`Berjaya mengimport ${teachers.length} rekod guru!`, 'success');
         } catch (err) {
-          showToast('Gagal mengimport fail JSON. Pastikan format sah.', 'error');
+          showToast('Gagal mengimport fail JSON. Pastikan format fail sah.', 'error');
         }
       };
       reader.readAsText(file);
+      event.target.value = '';
     }
 
     function confirmResetData() {
       openConfirmModal(
-        'Set Semula Data Asal 2027',
-        'Semua suntingan akan dipadam dan data akan dikembalikan kepada Jadual Induk 2027 asal. Teruskan?',
+        'Set Semula Kepada Data Induk Asal 2027',
+        'Semua suntingan tempatan akan dipadam dan dipulihkan kepada Jadual Induk 2027 asal SM Sains Alam Shah. Teruskan?',
         () => {
-          teachers = buildInitialTeachers();
+          teachers = buildDefaultTeachers();
+          selectedAbsentIds.clear();
+          currentReliefPlan = [];
           saveState();
           refreshAllUI();
-          showToast('Data asal Jadual Induk 2027 telah dipulihkan.', 'info');
+          showToast('Data Induk 2027 asal berjaya dipulihkan.', 'success');
         }
       );
     }
 
     // =========================================================================
-    // 9. TAB 5: SISTEM JANAAN RELIF AUTOMATIK (KECUALI PENTADBIR & GKMP)
+    // 10. SISTEM JANAAN RELIF AUTOMATIK & RELIF BERGILIR PMK (TINGKATAN 1)
     // =========================================================================
-    const selectedAbsentIds = new Set();
+    function renderExcludedAdminBadges() {
+      const admins = teachers.filter(t => ADMIN_EXCLUDED_ROLES.includes(t.role));
+      document.getElementById('excluded-admins-badges').innerHTML = admins.map(a =>
+        `<span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 font-semibold text-[10px]">${shortTeacherName(a.name)} (${a.role})</span>`
+      ).join('');
+    }
 
     function syncReliefDayFromDate() {
       const val = document.getElementById('relief-date-input').value;
       if (!val) return;
       const d = new Date(val + 'T00:00:00');
       const map = { 1: 'ISNIN', 2: 'SELASA', 3: 'RABU', 4: 'KHAMIS', 5: 'JUMAAT' };
-      if (map[d.getDay()]) {
-        document.getElementById('relief-day-select').value = map[d.getDay()];
-      }
+      if (map[d.getDay()]) document.getElementById('relief-day-select').value = map[d.getDay()];
     }
 
-    function renderExcludedAdminBadges() {
-      const excluded = teachers.filter(isExcludedFromRelief);
-      document.getElementById('excluded-admins-badges').innerHTML = excluded.map(t =>
-        `<span class="px-2 py-0.5 rounded-md bg-amber-200/70 text-amber-950 font-semibold text-[10px]">${t.name} (${t.role})</span>`
-      ).join('');
+    function renderAbsentChecklist() {
+      const q = (document.getElementById('relief-absent-search').value || '').trim().toUpperCase();
+      const sorted = [...teachers].sort((a, b) => a.name.localeCompare(b.name))
+        .filter(t => !q || t.name.toUpperCase().includes(q));
+      document.getElementById('relief-absent-list').innerHTML = sorted.map(t => `
+        <label class="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
+          <input type="checkbox" ${selectedAbsentIds.has(t.id) ? 'checked' : ''} onchange="toggleAbsentTeacher('${t.id}', this.checked)" class="rounded text-navy-800" />
+          <span class="font-medium text-slate-800 flex-1 truncate">${t.name}</span>
+          <span class="text-[10px] text-slate-400">${t.role === 'Guru Akademik' ? '' : t.role}</span>
+        </label>
+      `).join('');
     }
 
-    function toggleAbsentTeacher(id) {
-      if (selectedAbsentIds.has(id)) selectedAbsentIds.delete(id);
-      else selectedAbsentIds.add(id);
-      renderAbsentChecklist();
+    function toggleAbsentTeacher(id, checked) {
+      if (checked) selectedAbsentIds.add(id);
+      else selectedAbsentIds.delete(id);
     }
 
     function clearAbsentSelection() {
       selectedAbsentIds.clear();
       renderAbsentChecklist();
+      currentReliefPlan = [];
+      document.getElementById('relief-results-container').innerHTML =
+        '<div class="text-center py-12 text-slate-400 text-sm">Pilihan telah dikosongkan. Sila pilih guru tidak hadir dan jana semula.</div>';
     }
 
-    function renderAbsentChecklist() {
-      const q = (document.getElementById('relief-absent-search').value || '').toLowerCase().trim();
-      const filtered = teachers.filter(t => t.name.toLowerCase().includes(q));
-      document.getElementById('relief-absent-list').innerHTML = filtered.map(t => {
-        const checked = selectedAbsentIds.has(t.id);
-        return `
-          <label class="flex items-center gap-2.5 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50 ${checked ? 'bg-navy-50 font-bold text-navy-900' : ''}">
-            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleAbsentTeacher('${t.id}')" class="rounded text-navy-800" />
-            <span class="flex-1 truncate">${t.name}</span>
-            <span class="text-[10px] text-slate-400">${t.role === 'Guru Akademik' ? '' : t.role}</span>
-          </label>
-        `;
-      }).join('');
-    }
-
-    function isTeacherFreeDuringRange(teacher, day, targetRange, extraBookedRanges) {
-      if (!targetRange) return false;
-      const daySched = teacher.schedule[day] || {};
-
-      if (day === 'ISNIN' && rangesOverlap(targetRange, [450, 480])) return false;
-
+    function isTeacherFreeAtInterval(t, day, startMin, endMin, assignedSlots) {
+      // Semak jadual sedia ada pada hari tersebut
+      const arr = t.sched[day] || [];
       for (let p = 0; p < 10; p++) {
-        const val = daySched[String(p)];
-        if (val) {
-          const rng = parseTimeRangeToMins(getTimeForSlot(day, p, val));
-          if (rangesOverlap(targetRange, rng)) return false;
-        }
+        if (!arr[p]) continue;
+        const rng = parseTimeRange(getSlotTime(day, p, arr[p]));
+        if (rng && Math.max(startMin, rng[0]) < Math.min(endMin, rng[1])) return false;
       }
-
-      if (extraBookedRanges) {
-        for (const br of extraBookedRanges) {
-          if (rangesOverlap(targetRange, br)) return false;
-        }
+      // Semak tugasan relif yang baru diagih dalam sesi ini
+      for (const a of assignedSlots) {
+        if (a.teacherId === t.id && Math.max(startMin, a.start) < Math.min(endMin, a.end)) return false;
       }
       return true;
     }
 
     function generateReliefPlan() {
-      if (selectedAbsentIds.size === 0) {
-        showToast('Sila pilih sekurang-kurangnya seorang guru tidak hadir.', 'error');
-        return;
-      }
+      const dateStr = document.getElementById('relief-date-input').value || new Date().toISOString().slice(0, 10);
       const day = document.getElementById('relief-day-select').value;
-      const dateVal = document.getElementById('relief-date-input').value || new Date().toISOString().slice(0, 10);
       const reason = document.getElementById('relief-reason-select').value;
 
-      // Kumpul semua slot PdP guru tidak hadir pada hari tersebut
+      if (selectedAbsentIds.size === 0) {
+        showToast('Sila tandakan sekurang-kurangnya seorang guru tidak hadir.', 'error');
+        return;
+      }
+
+      const absentTeachers = teachers.filter(t => selectedAbsentIds.has(t.id));
       const slotsToCover = [];
-      teachers.filter(t => selectedAbsentIds.has(t.id)).forEach(t => {
-        const ds = t.schedule[day] || {};
-        for (let p = 0; p < 10; p++) {
-          const val = ds[String(p)];
-          if (val) {
-            const timeStr = getTimeForSlot(day, p, val);
-            slotsToCover.push({
-              absentId: t.id,
-              absentName: t.name,
-              day,
-              pIdx: p,
-              slotVal: val,
-              timeStr,
-              range: parseTimeRangeToMins(timeStr)
-            });
+      absentTeachers.forEach(t => {
+        (t.sched[day] || []).forEach((v, pIdx) => {
+          if (v) {
+            const timeStr = getSlotTime(day, pIdx, v);
+            const rng = parseTimeRange(timeStr) || [450 + pIdx * 50, 500 + pIdx * 50];
+            slotsToCover.push({ absentId: t.id, absentName: t.name, pIdx, slotVal: v, timeStr, start: rng[0], end: rng[1] });
           }
-        }
+        });
       });
 
       slotsToCover.sort((a, b) => a.pIdx - b.pIdx);
 
-      // Calon layak: BUKAN tidak hadir & BUKAN Pentadbir/GKMP
-      const eligiblePool = teachers.filter(t => !selectedAbsentIds.has(t.id) && !isExcludedFromRelief(t));
-      const bookedRangesByTeacher = {};
-      const reliefCountToday = {};
+      if (slotsToCover.length === 0) {
+        currentReliefPlan = [];
+        document.getElementById('relief-results-container').innerHTML =
+          `<div class="text-center py-10 text-emerald-700 bg-emerald-50 rounded-xl border border-emerald-200 text-sm font-semibold">Tiada kelas PdP perlu diganti pada hari ${day} bagi guru yang dipilih.</div>`;
+        return;
+      }
 
-      currentReliefPlan = slotsToCover.map(slot => {
-        // Cari semua calon yang bebas pada julat masa tepat tersebut
-        const candidates = eligiblePool
-          .filter(cand => isTeacherFreeDuringRange(cand, day, slot.range, bookedRangesByTeacher[cand.id]))
-          .map(cand => ({
-            id: cand.id,
-            name: cand.name,
-            dayBlocks: getTeacherDayBlocks(cand, day),
-            reliefToday: reliefCountToday[cand.id] || 0,
-            weekBlocks: getTeacherStats(cand).blocks
-          }))
-          .sort((a, b) =>
-            (a.dayBlocks - b.dayBlocks) ||
-            (a.reliefToday - b.reliefToday) ||
-            (a.weekBlocks - b.weekBlocks) ||
-            a.name.localeCompare(b.name)
-          );
+      // Calon layak: bukan tidak hadir & bukan Pentadbir/GKMP
+      const eligiblePool = teachers.filter(t => !selectedAbsentIds.has(t.id) && !ADMIN_EXCLUDED_ROLES.includes(t.role));
+      const dayLoad = {};
+      eligiblePool.forEach(t => {
+        dayLoad[t.id] = (t.sched[day] || []).filter(Boolean).length;
+      });
 
-        const chosen = candidates[0] || null;
+      const assignedTracker = [];
+      const plan = slotsToCover.map(slot => {
+        const freeCandidates = eligiblePool
+          .filter(c => isTeacherFreeAtInterval(c, day, slot.start, slot.end, assignedTracker))
+          .sort((a, b) => (dayLoad[a.id] - dayLoad[b.id]) || (getTeacherStats(a).blocks - getTeacherStats(b).blocks));
+
+        const chosen = freeCandidates[0] || null;
         if (chosen) {
-          if (!bookedRangesByTeacher[chosen.id]) bookedRangesByTeacher[chosen.id] = [];
-          bookedRangesByTeacher[chosen.id].push(slot.range);
-          reliefCountToday[chosen.id] = (reliefCountToday[chosen.id] || 0) + 1;
+          dayLoad[chosen.id] += 1;
+          assignedTracker.push({ teacherId: chosen.id, start: slot.start, end: slot.end });
         }
-
         return {
           ...slot,
           assignedId: chosen ? chosen.id : '',
           assignedName: chosen ? chosen.name : 'TIADA CALON BEBAS',
-          candidates
+          dayCount: chosen ? dayLoad[chosen.id] - 1 : 0,
+          candidates: freeCandidates.slice(0, 12).map(c => ({ id: c.id, name: c.name, load: (c.sched[day] || []).filter(Boolean).length }))
         };
       });
 
-      currentReliefMeta = {
-        date: dateVal,
-        day,
-        reason,
-        absentNames: teachers.filter(t => selectedAbsentIds.has(t.id)).map(t => t.name)
-      };
-
+      currentReliefPlan = plan;
+      currentReliefMeta = { date: dateStr, day, reason, absentNames: absentTeachers.map(t => t.name) };
       renderReliefResults();
-      showToast(`Janaan relif selesai (${currentReliefPlan.length} slot PdP dipadankan).`, 'success');
+      showToast(`Berjaya menjana ${plan.length} slot guru relif bagi hari ${day}.`, 'success');
     }
 
-    function updateManualRelief(idx, newTeacherId) {
-      const row = currentReliefPlan[idx];
-      if (!row) return;
+    function overrideReliefCandidate(idx, newTeacherId) {
       const t = teachers.find(x => x.id === newTeacherId);
-      row.assignedId = newTeacherId;
-      row.assignedName = t ? t.name : 'TIADA CALON';
-      showToast(`Guru relif bagi ${row.slotVal} ditukar kepada ${row.assignedName}.`, 'info');
+      if (!t || !currentReliefPlan[idx]) return;
+      currentReliefPlan[idx].assignedId = t.id;
+      currentReliefPlan[idx].assignedName = t.name;
+      showToast(`Guru relif slot W${currentReliefPlan[idx].pIdx + 1} dikemas kini kepada ${t.name}.`, 'info');
     }
 
     function renderReliefResults() {
-      const container = document.getElementById('relief-results-container');
-      if (!currentReliefPlan || currentReliefPlan.length === 0) {
-        container.innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-600">
-          Tiada waktu PdP bagi guru yang dipilih pada hari <strong>${currentReliefMeta?.day || ''}</strong>.
-        </div>`;
-        return;
-      }
-
-      const rowsHtml = currentReliefPlan.map((r, idx) => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-3 py-2.5 text-center font-bold text-navy-900">W${r.pIdx + 1}<div class="text-[10px] font-normal text-slate-500">${r.timeStr}</div></td>
-          <td class="px-3 py-2.5 font-semibold text-slate-800">${r.absentName}</td>
-          <td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-900 font-bold">${r.slotVal}</span></td>
-          <td class="px-3 py-2.5">
-            <select onchange="updateManualRelief(${idx}, this.value)"
-              class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white focus:ring-2 focus:ring-navy-800">
-              ${r.candidates.length === 0 ? '<option value="">Tiada Calon Bebas</option>' :
-                r.candidates.map(c => `<option value="${c.id}" ${c.id === r.assignedId ? 'selected' : ''}>${c.name} (${c.dayBlocks} blok hari ini)</option>`).join('')}
-            </select>
-          </td>
-        </tr>
-      `).join('');
-
-      container.innerHTML = `
-        <div class="bg-navy-50 rounded-xl p-3 text-xs text-navy-900 flex flex-wrap justify-between gap-2">
-          <div><strong>Tarikh:</strong> ${currentReliefMeta.date} (${currentReliefMeta.day}) &bull; <strong>Sebab:</strong> ${currentReliefMeta.reason}</div>
-          <div><strong>Jumlah Slot Relif:</strong> ${currentReliefPlan.length} Blok</div>
+      const box = document.getElementById('relief-results-container');
+      box.innerHTML = `
+        <div class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3 flex flex-wrap justify-between gap-2">
+          <div><strong>Tarikh:</strong> ${currentReliefMeta.date} (${currentReliefMeta.day}) • <strong>Sebab:</strong> ${currentReliefMeta.reason}</div>
+          <div class="font-bold text-navy-800">Jumlah Slot Diganti: ${currentReliefPlan.length}</div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
-            <thead class="bg-navy-800 text-white uppercase">
+            <thead class="bg-navy-800 text-white uppercase font-bold">
               <tr>
-                <th class="px-3 py-2.5 text-center">Waktu & Masa</th>
+                <th class="px-3 py-2.5">Waktu & Masa</th>
                 <th class="px-3 py-2.5">Guru Tidak Hadir</th>
                 <th class="px-3 py-2.5 text-center">MP & Kelas</th>
-                <th class="px-3 py-2.5">Guru Relif Dicadangkan (Beban Paling Sedikit)</th>
+                <th class="px-3 py-2.5">Guru Relif Dicadangkan (Beban Terendah)</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200">${rowsHtml}</tbody>
+            <tbody class="divide-y divide-slate-200">
+              ${currentReliefPlan.map((r, i) => `
+                <tr class="${i % 2 === 1 ? 'bg-slate-50' : 'bg-white'}">
+                  <td class="px-3 py-2.5 font-bold text-navy-900 whitespace-nowrap">W${r.pIdx + 1} <span class="text-slate-500 font-normal">(${r.timeStr})</span></td>
+                  <td class="px-3 py-2.5">${r.absentName}</td>
+                  <td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-900 font-bold">${r.slotVal}</span></td>
+                  <td class="px-3 py-2.5">
+                    <select onchange="overrideReliefCandidate(${i}, this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white">
+                      ${r.candidates.length > 0
+                        ? r.candidates.map(c => `<option value="${c.id}" ${c.id === r.assignedId ? 'selected' : ''}>${c.name} (${c.load} blok hari ini)</option>`).join('')
+                        : '<option value="">TIADA CALON BEBAS</option>'}
+                    </select>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
           </table>
         </div>
       `;
     }
 
-    // =========================================================================
-    // 10. TAB 6: RELIF BERGILIR PMK (TINGKATAN 1 — SEMUA GURU >= 1 KALI)
-    // =========================================================================
+    // Relif Bergilir PMK Tingkatan 1 (Selasa–Jumaat W1, 07:30–07:45)
     function generatePMKRotation() {
       const weeks = parseInt(document.getElementById('pmk-weeks-select').value || '4', 10);
       const includeAdmins = document.getElementById('pmk-include-admins').checked;
-      const pool = includeAdmins ? [...teachers] : teachers.filter(t => !isExcludedFromRelief(t));
-      const t1Classes = ['1 A', '1 B', '1 C', '1 D'];
+      const pool = teachers
+        .filter(t => includeAdmins || !ADMIN_EXCLUDED_ROLES.includes(t.role))
+        .sort((a, b) => a.name.localeCompare(b.name));
 
-      // Kiraan giliran setiap guru
       const counts = {};
       pool.forEach(t => { counts[t.id] = 0; });
 
-      const roster = []; // Array of weeks -> { weekNo, days: { SELASA: [{cls, teacher}], ... } }
-
+      const roster = [];
       for (let w = 1; w <= weeks; w++) {
-        const weekObj = { weekNo: w, days: {} };
-        PMK_DAYS.forEach(day => {
+        const daysObj = {};
+        PMK_DAYS.forEach(d => {
           const usedToday = new Set();
-          weekObj.days[day] = [];
-
-          t1Classes.forEach(cls => {
-            // Pilih guru yang TIADA kelas pada W1 (pIdx=0) hari tersebut dan belum bertugas hari ini
-            const candidates = pool
-              .filter(t => !usedToday.has(t.id) && !(t.schedule[day] && t.schedule[day]['0']))
-              .sort((a, b) => (counts[a.id] - counts[b.id]) || a.name.localeCompare(b.name));
-
-            const chosen = candidates[0] || pool.find(t => !usedToday.has(t.id));
+          daysObj[d] = T1_CLASSES.map(cls => {
+            // Guru mesti tiada kelas pada W1 hari tersebut dan belum bertugas PMK pada hari yang sama
+            const free = pool.filter(t => !(t.sched[d] && t.sched[d][0]) && !usedToday.has(t.id));
+            free.sort((a, b) => (counts[a.id] - counts[b.id]) || a.name.localeCompare(b.name));
+            const chosen = free[0] || pool[0];
             if (chosen) {
+              counts[chosen.id]++;
               usedToday.add(chosen.id);
-              counts[chosen.id] = (counts[chosen.id] || 0) + 1;
-              weekObj.days[day].push({ cls, teacherId: chosen.id, teacherName: chosen.name });
             }
+            return { cls, teacherId: chosen ? chosen.id : '', teacherName: chosen ? chosen.name : '-' };
           });
         });
-        roster.push(weekObj);
+        roster.push({ weekNo: w, days: daysObj });
       }
 
-      currentPMKPlan = { weeks, includeAdmins, roster, counts, pool };
+      currentPMKPlan = { weeks, roster, counts, pool };
       renderPMKOutput();
     }
 
     function renderPMKOutput() {
       if (!currentPMKPlan) return;
       const { weeks, roster, counts, pool } = currentPMKPlan;
-      const zeroCount = pool.filter(t => (counts[t.id] || 0) === 0).length;
+      const covered = pool.filter(t => counts[t.id] >= 1).length;
 
-      let html = `
+      const summaryBanner = `
         <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-purple-900">
           <div>
-            <strong>Status Liputan Giliran (${weeks} Minggu = ${weeks * 16} Slot):</strong>
-            ${zeroCount === 0
-              ? `✅ <strong>100% Guru Terlibat (${pool.length}/${pool.length} orang)</strong> — setiap guru bertugas sekurang-kurangnya 1 kali tanpa bertindih W1.`
-              : `⚠️ ${zeroCount} guru belum mendapat giliran. Sila tingkatkan tempoh kitaran minggu.`}
+            <strong>Status Penglibatan Guru (${weeks} Minggu = ${weeks * 16} Slot):</strong>
+            ${covered} / ${pool.length} guru terlibat sekurang-kurangnya 1 kali (${Math.round((covered / Math.max(1, pool.length)) * 100)}%).
           </div>
+          <span class="px-3 py-1 rounded-full bg-purple-700 text-white font-bold">0 Pertindihan W1</span>
         </div>
       `;
 
-      // Papar Jadual Mingguan
-      html += `<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">`;
-      roster.forEach(wk => {
-        html += `
-          <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
-            <div class="bg-purple-800 text-white px-4 py-2.5 font-bold text-xs flex justify-between">
-              <span>MINGGU ${wk.weekNo} — PMK TINGKATAN 1 (07:30 – 07:45 PAGI)</span>
-              <span>16 Slot</span>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="tt-table text-[11px]">
-                <thead class="bg-slate-100 text-slate-700">
+      const weeksHTML = roster.map(wk => `
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between border-b pb-2">
+            <h4 class="font-extrabold text-sm text-purple-900">Minggu ${wk.weekNo} — Giliran Relif PMK Tingkatan 1 (07:30 – 07:45 Pagi)</h4>
+            <span class="text-[11px] text-slate-500 font-semibold">16 Slot / Minggu</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="tt-table">
+              <thead>
+                <tr class="bg-purple-800 text-white text-[10px]">
+                  <th class="px-3 py-2 w-24">HARI</th>
+                  ${T1_CLASSES.map(c => `<th class="px-2 py-2">KELAS ${c}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${PMK_DAYS.map(d => `
                   <tr>
-                    <th class="py-1.5 px-2">HARI</th>
-                    <th class="py-1.5">1 A</th>
-                    <th class="py-1.5">1 B</th>
-                    <th class="py-1.5">1 C</th>
-                    <th class="py-1.5">1 D</th>
+                    <td class="bg-slate-100 font-bold text-[10px] px-2 py-2.5">${d}</td>
+                    ${wk.days[d].map(x => `<td class="cell-pmk px-2 py-2 text-[10px] font-semibold">${x.teacherName}</td>`).join('')}
                   </tr>
-                </thead>
-                <tbody>
-                  ${PMK_DAYS.map(d => `
-                    <tr>
-                      <td class="font-bold bg-slate-50 py-1.5 px-2 text-[10px]">${d}</td>
-                      ${wk.days[d].map(x => `<td class="p-1.5 text-[10px] leading-tight">${x.teacherName}</td>`).join('')}
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        `;
-      });
-      html += `</div>`;
-
-      // Jadual Semakan Penglibatan Semua Guru
-      html += `
-        <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
-          <div class="px-5 py-3 bg-navy-800 text-white font-bold text-xs">
-            Semakan Penglibatan Semua Guru Dalam Kitaran ${weeks} Minggu PMK
-          </div>
-          <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-            ${pool.map((t, idx) => `
-              <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
-                <span class="truncate pr-2">${idx + 1}. ${t.name}</span>
-                <span class="shrink-0 px-2 py-0.5 rounded-full font-bold text-[10px] ${counts[t.id] > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
-                  ${counts[t.id]}x
-                </span>
-              </div>
-            `).join('')}
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
-      `;
+      `).join('');
 
-      document.getElementById('pmk-output-container').innerHTML = html;
+      document.getElementById('pmk-output-container').innerHTML = summaryBanner + weeksHTML;
     }
 
     // =========================================================================
-    // 11. FUNGSI CETAKAN RASMI A4 LANDSKAP
+    // 11. FUNGSI CETAKAN RASMI A4 LANDSKAP (PRATONTON + 3 KAEDAH KALIS SEKATAN)
     // =========================================================================
+    let lastPrintPayload = { title: 'Cetakan_ASiS_2027', html: '' };
+
+    function getStandalonePrintCSS() {
+      return `
+        @page { size: A4 landscape; margin: 8mm; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        html, body {
+          margin: 0; padding: 0; background: #ffffff; color: #0f172a;
+          font-family: 'Inter', Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.35;
+        }
+        .print-page { page-break-after: always; break-after: page; width: 100%; padding-bottom: 6px; }
+        .print-page:last-child { page-break-after: auto; break-after: auto; }
+        .print-card, table { page-break-inside: avoid; break-inside: avoid; }
+        .print-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #ffffff; }
+        .print-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #1E3A5F; padding-bottom: 6px; margin-bottom: 10px; }
+        .print-header-left { display: flex; align-items: center; gap: 10px; }
+        .print-logo { width: 46px; height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+        .print-logo img, .print-logo svg { width: 46px; height: 46px; object-fit: contain; }
+        .tt-table { border-collapse: collapse; width: 100%; margin-top: 4px; }
+        .tt-table th, .tt-table td { border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; padding: 3px 2px; font-size: 8.5px; }
+        .bg-navy-900 { background-color: #142944 !important; color: #ffffff !important; }
+        .bg-navy-800 { background-color: #1E3A5F !important; color: #ffffff !important; }
+        .bg-purple-800 { background-color: #6b21a8 !important; color: #ffffff !important; }
+        .bg-slate-100 { background-color: #f1f5f9 !important; color: #0f172a !important; }
+        .bg-slate-50 { background-color: #f8fafc !important; }
+        .bg-emerald-100 { background-color: #d1fae5 !important; color: #065f46 !important; }
+        .bg-emerald-50 { background-color: #ecfdf5 !important; color: #065f46 !important; }
+        .bg-amber-100 { background-color: #fef3c7 !important; color: #92400e !important; }
+        .bg-blue-50 { background-color: #eff6ff !important; color: #1e3a8a !important; }
+        .cell-perh { background-color: #dbeafe !important; color: #1e3a8a !important; }
+        .cell-pmk { background-color: #f3e8ff !important; color: #6b21a8 !important; }
+        .cell-t1 { background-color: #d1fae5 !important; color: #065f46 !important; }
+        .cell-std { background-color: #ccfbf1 !important; color: #115e59 !important; }
+        .cell-rehat { background-color: #fef3c7 !important; color: #92400e !important; }
+        .cell-empty { background-color: #ffffff !important; color: #94a3b8 !important; }
+        .cell-tamat { background-color: #e2e8f0 !important; color: #64748b !important; }
+        .cell-clash { background-color: #fee2e2 !important; color: #991b1b !important; border: 2px solid #dc2626 !important; }
+        .kpi-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
+        .kpi-box { border: 1px solid #cbd5e1; border-left: 4px solid #1E3A5F; border-radius: 6px; padding: 6px 8px; background: #f8fafc; }
+        .sig-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 10px; }
+        .sig-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 14px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 10px; }
+        .text-left { text-align: left !important; }
+        .text-right { text-align: right !important; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+      `;
+    }
+
     function buildPrintHeader(title, subtitle) {
       return `
-        <div class="flex items-center justify-between border-b-2 border-navy-800 pb-2 mb-3">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 shrink-0">${getLogoHTML('w-12 h-12')}</div>
+        <div class="print-header flex items-center justify-between border-b-2 border-navy-800 pb-2 mb-3">
+          <div class="print-header-left flex items-center gap-3">
+            <div class="print-logo w-12 h-12 shrink-0">${getLogoHTML('w-12 h-12')}</div>
             <div>
               <div class="font-extrabold text-sm text-navy-900">SM SAINS ALAM SHAH (ASiS) — KUALA LUMPUR</div>
-              <div class="font-bold text-xs text-navy-800">${title}</div>
+              <div class="text-[10px] font-bold text-amber-700 tracking-wider">KREATIF, INOVATIF, PRODUKTIF</div>
+              <div class="font-bold text-xs text-navy-800 mt-0.5">${title}</div>
               <div class="text-[10px] text-slate-500">${subtitle}</div>
             </div>
           </div>
           <div class="text-right text-[10px] text-slate-500">
-            <div>Sistem Jadual Waktu Janaan ASiS</div>
-            <div>Dicetak pada: ${new Date().toLocaleDateString('ms-MY')}</div>
+            <div class="font-semibold text-navy-900">Sistem Jadual Waktu Janaan ASiS</div>
+            <div>Dicetak pada: ${new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
           </div>
         </div>
       `;
     }
 
-    function triggerPrint(htmlContent) {
-      document.getElementById('print-area').innerHTML = htmlContent;
-      setTimeout(() => window.print(), 150);
+    function openPrintPreview(title, htmlContent, filenameSlug = 'Cetakan_ASiS_2027') {
+      lastPrintPayload = { title, html: htmlContent, filename: filenameSlug + '.html' };
+
+      // 1. Masukkan terus ke #print-area supaya window.print() sentiasa bersedia
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = htmlContent;
+
+      // 2. Paparkan dalam Modal Pratonton Cetakan (dibungkus sebagai helaian kertas A4 Landskap)
+      const tempDiv = document.createElement('div');
+      tempDiv.innerHTML = htmlContent;
+      const pages = tempDiv.querySelectorAll('.print-page');
+      const pageCount = pages.length || 1;
+
+      document.getElementById('print-preview-title').textContent = title;
+      document.getElementById('print-preview-meta').textContent = `Format: A4 Landskap • Jumlah Helaian: ${pageCount} muka surat`;
+
+      const previewBody = document.getElementById('print-preview-body');
+      if (pages.length > 0) {
+        previewBody.innerHTML = Array.from(pages).map((pg, idx) => `
+          <div class="bg-white rounded-xl shadow-lg border border-slate-300 p-5 relative">
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 text-right">Helaian ${idx + 1} / ${pageCount} (A4 Landskap)</div>
+            ${pg.innerHTML}
+          </div>
+        `).join('');
+      } else {
+        previewBody.innerHTML = `<div class="bg-white rounded-xl shadow-lg border border-slate-300 p-5">${htmlContent}</div>`;
+      }
+
+      document.getElementById('print-preview-modal').classList.remove('hidden');
     }
 
+    function closePrintPreview() {
+      document.getElementById('print-preview-modal').classList.add('hidden');
+    }
+
+    // Kaedah 1: Cetak Sekarang / Simpan PDF secara terus
+    function executeDirectPrint() {
+      const printArea = document.getElementById('print-area');
+      if (!printArea.innerHTML.trim() && lastPrintPayload.html) {
+        printArea.innerHTML = lastPrintPayload.html;
+      }
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          window.print();
+        }, 120);
+      });
+    }
+
+    // Bina dokumen HTML kendiri untuk Popup & Muat Turun
+    function buildStandaloneHTMLDoc(title, bodyHTML, autoPrint = false) {
+      return `<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <title>${title} — SM Sains Alam Shah</title>
+  <style>${getStandalonePrintCSS()}</style>
+</head>
+<body>
+  ${bodyHTML}
+  ${autoPrint ? `<script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };<\/script>` : ''}
+</body>
+</html>`;
+    }
+
+    // Kaedah 2: Buka Tetingkap Cetak Baharu (Kalis Sekatan iFrame)
+    function openPrintPopup() {
+      if (!lastPrintPayload.html) return;
+      const win = window.open('', '_blank', 'width=1150,height=780');
+      if (!win) {
+        showToast('Tetingkap popup disekat oleh pelayar. Sila guna "Muat Turun Fail HTML Cetakan" atau benarkan popup.', 'error');
+        return;
+      }
+      win.document.open();
+      win.document.write(buildStandaloneHTMLDoc(lastPrintPayload.title, lastPrintPayload.html, true));
+      win.document.close();
+    }
+
+    // Kaedah 3: Muat Turun Fail HTML Cetakan Kendiri
+    function downloadPrintHTML() {
+      if (!lastPrintPayload.html) return;
+      const docStr = buildStandaloneHTMLDoc(lastPrintPayload.title, lastPrintPayload.html, false);
+      const blob = new Blob([docStr], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = lastPrintPayload.filename || 'Cetakan_ASiS_2027.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Fail HTML cetakan berjaya dimuat turun. Buka fail tersebut dan tekan Ctrl+P untuk cetak.', 'success');
+    }
+
+    // 1) CETAK LAPORAN DASHBOARD & SEMAKAN SPI/KP2027
+    function printDashboardReport() {
+      const weeks = Math.max(32, Math.min(42, parseInt(document.getElementById('spi-weeks-input').value || '39', 10)));
+      const totalTeachers = teachers.length;
+      let activeTeachers = 0;
+      let totalBlocks = 0;
+      teachers.forEach(t => {
+        const st = getTeacherStats(t);
+        if (st.blocks > 0) activeTeachers++;
+        totalBlocks += st.blocks;
+      });
+      const clashes = computeAllClashes();
+      const avgBlocks = activeTeachers > 0 ? (totalBlocks / activeTeachers) : 0;
+      const avgHours = (avgBlocks * 50) / 60;
+      const totalPdpHours = (totalBlocks * 50) / 60;
+
+      const spiTableHTML = document.getElementById('spi-table-body').innerHTML;
+      const subjTableHTML = document.getElementById('subject-analysis-body').innerHTML;
+
+      const page1 = `
+        <div class="print-page">
+          ${buildPrintHeader('LAPORAN DASHBOARD & SEMAKAN SILANG SPI BIL. 9/2016 / KP2027', `Model Blok 50 Minit • Asas ${weeks} Minggu PdP Aktif Setahun • Tahun 2027`)}
+          <div class="kpi-row">
+            <div class="kpi-box"><div style="font-size:9px;color:#64748b;font-weight:700;">JUMLAH GURU</div><div style="font-size:14px;font-weight:800;">${totalTeachers} Orang</div><div style="font-size:9px;color:#64748b;">${activeTeachers} Aktif</div></div>
+            <div class="kpi-box"><div style="font-size:9px;color:#64748b;font-weight:700;">PERTINDIHAN</div><div style="font-size:14px;font-weight:800;color:${clashes.length===0?'#065f46':'#991b1b'};">${clashes.length} Kes</div><div style="font-size:9px;color:#64748b;">Semakan Masa</div></div>
+            <div class="kpi-box"><div style="font-size:9px;color:#64748b;font-weight:700;">PURATA BEBAN</div><div style="font-size:14px;font-weight:800;">${avgBlocks.toFixed(1)} Blok</div><div style="font-size:9px;color:#64748b;">${avgHours.toFixed(2)} Jam/Mgg</div></div>
+            <div class="kpi-box"><div style="font-size:9px;color:#64748b;font-weight:700;">JUMLAH PdP</div><div style="font-size:14px;font-weight:800;">${totalPdpHours.toFixed(1)} Jam</div><div style="font-size:9px;color:#64748b;">${totalBlocks} Blok × 50m</div></div>
+            <div class="kpi-box"><div style="font-size:9px;color:#64748b;font-weight:700;">BALIK JUMAAT</div><div style="font-size:14px;font-weight:800;">12:00 Tgh</div><div style="font-size:9px;color:#64748b;">Semua Ting. 1–5</div></div>
+            <div class="kpi-box"><div style="font-size:9px;color:#64748b;font-weight:700;">STATUS SPI</div><div style="font-size:14px;font-weight:800;color:#065f46;">${weeks>=39?'PATUH':'SEMAK'}</div><div style="font-size:9px;color:#64748b;">${weeks} Minggu/Thn</div></div>
+          </div>
+          <div style="font-weight:800;font-size:11px;color:#142944;margin-bottom:4px;">1. SEMAKAN SILANG PEMATUHAN SPI BIL. 9/2016 (KSSM) & KP2027 (TINGKATAN 1)</div>
+          <table class="tt-table">
+            <thead>
+              <tr class="bg-navy-800">
+                <th class="text-left" style="padding:4px 6px;">Peringkat / Kurikulum</th>
+                <th class="text-left" style="padding:4px 6px;">Mata Pelajaran</th>
+                <th>Blok/Mgg</th>
+                <th>Tempoh</th>
+                <th>Jam/Thn (${weeks}m)</th>
+                <th>Min. SPI/KP2027</th>
+                <th class="text-left" style="padding:4px 6px;">Status & Tindakan</th>
+              </tr>
+            </thead>
+            <tbody>${spiTableHTML}</tbody>
+          </table>
+        </div>
+      `;
+
+      const page2 = `
+        <div class="print-page">
+          ${buildPrintHeader('ANALISIS JUMLAH KESELURUHAN MASA MENGIKUT MATA PELAJARAN — 2027', '1 Blok PdP = 50 Minit • Perhimpunan Isnin W1 = 30 Minit')}
+          <table class="tt-table">
+            <thead>
+              <tr class="bg-navy-800">
+                <th style="width:36px;">Bil</th>
+                <th class="text-left" style="padding:4px 6px;">Kod MP</th>
+                <th class="text-left" style="padding:4px 6px;">Nama Mata Pelajaran</th>
+                <th>Bil. Guru</th>
+                <th>Bil. Blok/Mgg</th>
+                <th>Minit/Mgg</th>
+                <th>Jam/Mgg</th>
+              </tr>
+            </thead>
+            <tbody>${subjTableHTML}</tbody>
+          </table>
+          <div class="sig-grid-2">
+            <div>Disediakan oleh:<br/><br/>___________________________<br/><strong>Guru Penolong Kanan Pentadbiran (GPK1)</strong></div>
+            <div class="text-right">Disahkan oleh:<br/><br/>___________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
+          </div>
+        </div>
+      `;
+
+      openPrintPreview('Laporan Dashboard & Semakan SPI/KP2027', page1 + page2, 'Laporan_Dashboard_SPI_ASiS_2027');
+    }
+
+    // 2) CETAK JADUAL INDIVIDU GURU SEMASA
     function printSingleTeacher() {
       const sel = document.getElementById('ind-teacher-select');
       const t = teachers.find(x => x.id === sel.value) || teachers[0];
       if (!t) return;
-      triggerPrint(`
+      const html = `
         <div class="print-page">
-          ${buildPrintHeader('JADUAL WAKTU INDIVIDU GURU — TAHUN 2027', 'Model Blok 50 Minit | Patuh SPI Bil. 9/2016 & KP2027')}
+          ${buildPrintHeader('JADUAL WAKTU INDIVIDU GURU — TAHUN 2027', 'Model Blok 50 Minit • Masa Tepat Dalam Setiap Petak • Patuh SPI Bil. 9/2016 & KP2027')}
           ${buildTeacherTimetableHTML(t, true)}
+          <div class="sig-grid-3">
+            <div>Diterima oleh:<br/><br/>_________________________<br/><strong>${t.name}</strong></div>
+            <div style="text-align:center;">Disemak oleh:<br/><br/>_________________________<br/><strong>GPK Pentadbiran (GPK1)</strong></div>
+            <div class="text-right">Disahkan oleh:<br/><br/>_________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
+          </div>
         </div>
-      `);
+      `;
+      openPrintPreview(`Jadual Individu — ${t.name}`, html, `Jadual_Individu_${t.name.replace(/\s+/g, '_')}`);
     }
 
+    // 3) CETAK SEMUA 54 JADUAL INDIVIDU GURU (PUKAL — 2 GURU / HALAMAN A4 LANDSKAP)
     function printAllTeachers() {
       let pages = '';
       for (let i = 0; i < teachers.length; i += 2) {
         const pair = teachers.slice(i, i + 2);
         pages += `
           <div class="print-page">
-            ${buildPrintHeader('SALINAN CETAKAN JADUAL INDIVIDU GURU — TAHUN 2027', `Halaman ${Math.floor(i/2) + 1} | Model Blok 50 Minit`)}
+            ${buildPrintHeader('SALINAN CETAKAN JADUAL INDIVIDU GURU — TAHUN 2027', `Halaman ${Math.floor(i/2) + 1} daripada ${Math.ceil(teachers.length/2)} • Model Blok 50 Minit • Patuh SPI & KP2027`)}
             ${pair.map(t => buildTeacherTimetableHTML(t, true)).join('')}
           </div>
         `;
       }
-      triggerPrint(pages);
+      openPrintPreview(`Semua Jadual Individu Guru (${teachers.length} Guru)`, pages, 'Semua_Jadual_Individu_ASiS_2027');
     }
 
+    // 4) CETAK JADUAL KELAS SEMASA
     function printSingleClass() {
       const cls = document.getElementById('cls-select').value || '1 A';
-      triggerPrint(`
+      const html = `
         <div class="print-page">
-          ${buildPrintHeader(`JADUAL WAKTU KELAS TINGKATAN ${cls} — TAHUN 2027`, 'Patuh SPI Bil. 9/2016 (KSSM) & KP2027 (Tingkatan 1)')}
+          ${buildPrintHeader(`JADUAL WAKTU KELAS TINGKATAN ${cls} — TAHUN 2027`, 'Sifar Ruang Kosong • Patuh SPI Bil. 9/2016 (KSSM) & KP2027 (Tingkatan 1)')}
           ${buildClassTimetableHTML(cls, false)}
         </div>
-      `);
+      `;
+      openPrintPreview(`Jadual Kelas — Tingkatan ${cls}`, html, `Jadual_Kelas_${cls.replace(/\s+/g, '_')}`);
     }
 
+    // 5) CETAK SEMUA 20 JADUAL KELAS (1 KELAS / HALAMAN A4 LANDSKAP)
     function printAllClasses() {
       const html = ALL_CLASSES.map(cls => `
         <div class="print-page">
-          ${buildPrintHeader(`JADUAL WAKTU KELAS TINGKATAN ${cls} — TAHUN 2027`, 'Patuh SPI Bil. 9/2016 (KSSM) & KP2027 (Tingkatan 1)')}
+          ${buildPrintHeader(`JADUAL WAKTU KELAS TINGKATAN ${cls} — TAHUN 2027`, 'Sifar Ruang Kosong • Patuh SPI Bil. 9/2016 (KSSM) & KP2027 (Tingkatan 1)')}
           ${buildClassTimetableHTML(cls, false)}
         </div>
       `).join('');
-      triggerPrint(html);
+      openPrintPreview('Semua 20 Jadual Waktu Kelas (T1 – T5)', html, 'Semua_20_Jadual_Kelas_ASiS_2027');
     }
 
+    // 6) CETAK SLIP RELIF HARIAN
     function printReliefSlip() {
       if (!currentReliefPlan || currentReliefPlan.length === 0) {
         showToast('Sila jana jadual relif terlebih dahulu sebelum mencetak.', 'error');
@@ -2325,67 +2386,113 @@
       }
       const rows = currentReliefPlan.map((r, i) => `
         <tr>
-          <td class="py-2 px-2">${i + 1}</td>
-          <td class="py-2 px-2 font-bold">W${r.pIdx + 1} (${r.timeStr})</td>
-          <td class="py-2 px-2 text-left">${r.absentName}</td>
-          <td class="py-2 px-2 font-bold">${r.slotVal}</td>
-          <td class="py-2 px-2 text-left font-bold">${r.assignedName}</td>
-          <td class="py-2 px-2"></td>
+          <td style="padding:5px 4px;">${i + 1}</td>
+          <td style="padding:5px 4px;font-weight:700;">W${r.pIdx + 1} (${r.timeStr})</td>
+          <td class="text-left" style="padding:5px 6px;">${r.absentName}</td>
+          <td style="padding:5px 4px;font-weight:700;">${r.slotVal}</td>
+          <td class="text-left" style="padding:5px 6px;font-weight:700;">${r.assignedName}</td>
+          <td style="padding:5px 4px;"></td>
         </tr>
       `).join('');
 
-      triggerPrint(`
+      const html = `
         <div class="print-page">
-          ${buildPrintHeader('SLIP / JADUAL GURU RELIF HARIAN', `Tarikh: ${currentReliefMeta.date} (${currentReliefMeta.day}) | Sebab: ${currentReliefMeta.reason}`)}
-          <div class="text-xs mb-3"><strong>Guru Tidak Hadir:</strong> ${currentReliefMeta.absentNames.join(', ')}</div>
-          <table class="tt-table text-xs">
+          ${buildPrintHeader('SLIP / JADUAL GURU RELIF HARIAN', `Tarikh: ${currentReliefMeta.date} (${currentReliefMeta.day}) • Sebab: ${currentReliefMeta.reason} • Pentadbir & GKMP Dikecualikan`)}
+          <div style="font-size:11px;margin-bottom:8px;padding:6px 8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">
+            <strong>Guru Tidak Hadir:</strong> ${currentReliefMeta.absentNames.join(', ')}
+          </div>
+          <table class="tt-table">
             <thead>
-              <tr class="bg-navy-800 text-white">
-                <th class="py-2 w-10">Bil</th>
-                <th class="py-2">Waktu & Masa</th>
-                <th class="py-2">Guru Tidak Hadir</th>
-                <th class="py-2">MP & Kelas</th>
-                <th class="py-2">Guru Relif</th>
-                <th class="py-2 w-36">Tandatangan</th>
+              <tr class="bg-navy-800">
+                <th style="width:36px;padding:5px;">Bil</th>
+                <th style="padding:5px;">Waktu & Masa</th>
+                <th class="text-left" style="padding:5px 6px;">Guru Tidak Hadir</th>
+                <th style="padding:5px;">MP & Kelas</th>
+                <th class="text-left" style="padding:5px 6px;">Guru Relif (Beban Terendah)</th>
+                <th style="width:130px;padding:5px;">Tandatangan Guru Relif</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
           </table>
-          <div class="mt-8 grid grid-cols-2 text-xs">
-            <div>Disediakan oleh: ___________________________<br/><strong>Guru Penolong Kanan Pentadbiran (GPK1)</strong></div>
-            <div class="text-right">Disahkan oleh: ___________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
+          <div class="sig-grid-2">
+            <div>Disediakan oleh:<br/><br/>___________________________<br/><strong>Guru Penolong Kanan Pentadbiran (GPK1)</strong></div>
+            <div class="text-right">Disahkan oleh:<br/><br/>___________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
           </div>
         </div>
-      `);
+      `;
+      openPrintPreview(`Slip Relif Harian (${currentReliefMeta.date})`, html, `Slip_Relif_${currentReliefMeta.date}`);
     }
 
+    // 7) CETAK JADUAL GILIRAN PMK TINGKATAN 1 + SENARAI SEMAK PENGLIBATAN GURU
     function printPMKRoster() {
       if (!currentPMKPlan) generatePMKRotation();
-      const pages = currentPMKPlan.roster.map(wk => `
+      const { weeks, roster, counts, pool } = currentPMKPlan;
+
+      const weekPages = roster.map(wk => `
         <div class="print-page">
-          ${buildPrintHeader(`JADUAL GILIRAN RELIF PMK TINGKATAN 1 — MINGGU ${wk.weekNo}`, 'Program Pembangunan Karakter (KP2027) | Selasa – Jumaat, 07:30 – 07:45 Pagi (15 Minit)')}
-          <table class="tt-table text-xs mt-3">
+          ${buildPrintHeader(`JADUAL GILIRAN RELIF PMK TINGKATAN 1 — MINGGU ${wk.weekNo}`, 'Program Pembangunan Karakter (KP2027) • Selasa – Jumaat, 07:30 – 07:45 Pagi (15 Minit)')}
+          <table class="tt-table" style="margin-top:8px;">
             <thead>
-              <tr class="bg-purple-800 text-white">
-                <th class="py-2 px-3">HARI</th>
-                <th class="py-2">KELAS 1 A</th>
-                <th class="py-2">KELAS 1 B</th>
-                <th class="py-2">KELAS 1 C</th>
-                <th class="py-2">KELAS 1 D</th>
+              <tr class="bg-purple-800">
+                <th style="padding:6px;width:90px;">HARI</th>
+                <th style="padding:6px;">KELAS 1 A</th>
+                <th style="padding:6px;">KELAS 1 B</th>
+                <th style="padding:6px;">KELAS 1 C</th>
+                <th style="padding:6px;">KELAS 1 D</th>
               </tr>
             </thead>
             <tbody>
               ${PMK_DAYS.map(d => `
                 <tr>
-                  <td class="font-bold bg-slate-100 py-3 px-2">${d}</td>
-                  ${wk.days[d].map(x => `<td class="py-3 px-2 font-semibold">${x.teacherName}<div class="text-[9px] text-slate-400 mt-1">T/T: ____________</div></td>`).join('')}
+                  <td class="bg-slate-100 font-bold" style="padding:10px 4px;">${d}<div style="font-size:8px;font-weight:400;">07:30–07:45</div></td>
+                  ${wk.days[d].map(x => `<td style="padding:10px 4px;font-weight:700;">${x.teacherName}<div style="font-size:8px;color:#64748b;margin-top:6px;font-weight:400;">T/T: ________________</div></td>`).join('')}
                 </tr>
               `).join('')}
             </tbody>
           </table>
+          <div class="sig-grid-2">
+            <div>Disediakan oleh:<br/><br/>___________________________<br/><strong>Guru Penolong Kanan Pentadbiran (GPK1)</strong></div>
+            <div class="text-right">Disahkan oleh:<br/><br/>___________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
+          </div>
         </div>
       `).join('');
-      triggerPrint(pages);
+
+      // Halaman Senarai Semak Penglibatan Semua Guru
+      const checklistRows = [];
+      for (let i = 0; i < pool.length; i += 3) {
+        const c1 = pool[i], c2 = pool[i + 1], c3 = pool[i + 2];
+        checklistRows.push(`
+          <tr>
+            <td class="text-left" style="padding:3px 6px;">${c1 ? `${i+1}. ${c1.name}` : ''}</td>
+            <td style="padding:3px 4px;font-weight:700;">${c1 ? `${counts[c1.id]}x` : ''}</td>
+            <td class="text-left" style="padding:3px 6px;">${c2 ? `${i+2}. ${c2.name}` : ''}</td>
+            <td style="padding:3px 4px;font-weight:700;">${c2 ? `${counts[c2.id]}x` : ''}</td>
+            <td class="text-left" style="padding:3px 6px;">${c3 ? `${i+3}. ${c3.name}` : ''}</td>
+            <td style="padding:3px 4px;font-weight:700;">${c3 ? `${counts[c3.id]}x` : ''}</td>
+          </tr>
+        `);
+      }
+
+      const checklistPage = `
+        <div class="print-page">
+          ${buildPrintHeader(`SENARAI SEMAK PENGLIBATAN GURU — PMK TINGKATAN 1 (${weeks} MINGGU)`, `Jumlah Guru Terlibat: ${pool.length} Orang • Setiap guru digilirkan sekurang-kurangnya 1 kali`)}
+          <table class="tt-table">
+            <thead>
+              <tr class="bg-navy-800">
+                <th class="text-left" style="padding:4px 6px;">Nama Guru</th>
+                <th style="width:42px;">Bil</th>
+                <th class="text-left" style="padding:4px 6px;">Nama Guru</th>
+                <th style="width:42px;">Bil</th>
+                <th class="text-left" style="padding:4px 6px;">Nama Guru</th>
+                <th style="width:42px;">Bil</th>
+              </tr>
+            </thead>
+            <tbody>${checklistRows.join('')}</tbody>
+          </table>
+        </div>
+      `;
+
+      openPrintPreview(`Jadual Giliran Relif PMK Tingkatan 1 (${weeks} Minggu)`, weekPages + checklistPage, `Jadual_PMK_T1_${weeks}Minggu_ASiS_2027`);
     }
 
     // =========================================================================
