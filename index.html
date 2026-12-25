@@ -1,0 +1,2425 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Jadual Waktu Janaan SM Sains Alam Shah (ASiS) — 2027</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: {
+              50: '#eef3f8',
+              100: '#d7e2ee',
+              700: '#234670',
+              800: '#1E3A5F',
+              900: '#142944',
+            },
+            gold: {
+              500: '#D97706',
+              600: '#B45309',
+            },
+            crimson: {
+              600: '#B91C1C',
+              700: '#991B1B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Scrollbar halus */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    /* Gaya sel jadual waktu */
+    .tt-table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    .tt-table th, .tt-table td {
+      border: 1px solid #cbd5e1;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .cell-perh { background-color: #dbeafe; color: #1e3a8a; }
+    .cell-pmk { background-color: #f3e8ff; color: #6b21a8; }
+    .cell-t1 { background-color: #d1fae5; color: #065f46; }
+    .cell-std { background-color: #ccfbf1; color: #115e59; }
+    .cell-rehat { background-color: #fef3c7; color: #92400e; }
+    .cell-empty { background-color: #ffffff; color: #94a3b8; }
+    .cell-tamat { background-color: #e2e8f0; color: #64748b; }
+    .cell-clash { background-color: #fee2e2 !important; color: #991b1b !important; border: 2px solid #dc2626 !important; }
+
+    .nav-btn.active {
+      background-color: rgba(217, 119, 6, 0.18);
+      color: #fbbf24;
+      border-left: 4px solid #f59e0b;
+    }
+    .mobile-tab.active {
+      background-color: #1E3A5F;
+      color: #ffffff;
+    }
+
+    /* Kawalan Cetakan A4 Landskap */
+    #print-area { display: none; }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+      body {
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #app-shell, #toast-container, .modal-backdrop {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+      }
+      .print-page {
+        page-break-after: always;
+        break-after: page;
+        padding-bottom: 6px;
+      }
+      .print-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .print-card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 12px;
+      }
+      .tt-table th, .tt-table td {
+        font-size: 9px !important;
+        padding: 3px 2px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- CONTAINER CETAKAN KHUSUS (Hanya kelihatan semasa window.print()) -->
+  <div id="print-area"></div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- MODAL SUNTINGAN PETAK JADUAL -->
+  <div id="cell-modal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-navy-800 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base" id="cell-modal-title">Sunting Petak Jadual</h3>
+          <p class="text-xs text-slate-300" id="cell-modal-sub"></p>
+        </div>
+        <button onclick="closeCellModal()" class="text-slate-300 hover:text-white text-xl font-bold px-2">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kod Mata Pelajaran</label>
+          <input id="cell-subj-input" type="text" list="subj-datalist" placeholder="Cth: BM, BI, MATH, SC, FZ, PAI/PM..."
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-navy-800 focus:outline-none uppercase" />
+          <datalist id="subj-datalist"></datalist>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kelas</label>
+          <select id="cell-cls-select" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-navy-800 focus:outline-none">
+            <option value="">-- Pilih Kelas --</option>
+          </select>
+        </div>
+        <div id="cell-modal-warning" class="hidden rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700 font-medium"></div>
+      </div>
+      <div class="bg-slate-50 px-5 py-3 flex items-center justify-between gap-2 border-t border-slate-200">
+        <button onclick="clearCellSlot()" class="px-3 py-2 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200">
+          Kosongkan Petak
+        </button>
+        <div class="flex gap-2">
+          <button onclick="closeCellModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Batal</button>
+          <button onclick="saveCellSlot()" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-navy-800 hover:bg-navy-900">Simpan Petak</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PENGESAHAN (GANTIAN confirm()) -->
+  <div id="confirm-modal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-crimson-600 text-white px-5 py-3.5">
+        <h3 class="font-bold text-base" id="confirm-title">Pengesahan Tindakan</h3>
+      </div>
+      <div class="p-5">
+        <p class="text-sm text-slate-700" id="confirm-message"></p>
+      </div>
+      <div class="bg-slate-50 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Batal</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-crimson-600 hover:bg-crimson-700">Ya, Teruskan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT NAMA & JAWATAN GURU SEDIA ADA -->
+  <div id="edit-teacher-modal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-navy-800 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">✏️ Edit Nama & Jawatan Guru</h3>
+          <p class="text-xs text-slate-300">Perubahan akan mengemas kini semua jadual & analisis secara automatik</p>
+        </div>
+        <button onclick="closeEditTeacherModal()" class="text-slate-300 hover:text-white text-xl font-bold px-2">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Penuh Guru</label>
+          <input id="edit-teacher-name-input" type="text" placeholder="Masukkan nama penuh guru..."
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase font-semibold focus:ring-2 focus:ring-navy-800 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jawatan / Peranan</label>
+          <select id="edit-teacher-role-select" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-navy-800 focus:outline-none">
+            <option value="Guru Akademik">Guru Akademik</option>
+            <option value="Kaunselor">Kaunselor</option>
+            <option value="GKMP">GKMP (Dikecualikan Relif)</option>
+            <option value="GPK Kokurikulum">GPK Kokurikulum (Dikecualikan Relif)</option>
+            <option value="GPK HEM">GPK HEM (Dikecualikan Relif)</option>
+            <option value="GPK Pentadbiran (GPK1)">GPK Pentadbiran (GPK1) (Dikecualikan Relif)</option>
+            <option value="Pengetua">Pengetua (Dikecualikan Relif)</option>
+          </select>
+        </div>
+        <div id="edit-teacher-error" class="hidden rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700 font-medium"></div>
+      </div>
+      <div class="bg-slate-50 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
+        <button onclick="closeEditTeacherModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Batal</button>
+        <button onclick="saveEditedTeacher()" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-navy-800 hover:bg-navy-900">Simpan & Jana Semula</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHELL UTAMA APLIKASI -->
+  <div id="app-shell" class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- SIDEBAR DESKTOP -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-72 bg-navy-900 text-slate-100 shrink-0 shadow-xl">
+      <div class="p-5 border-b border-white/10 flex flex-col items-center text-center">
+        <div id="sidebar-logo-box" class="w-20 h-20 rounded-xl bg-white/10 p-1.5 flex items-center justify-center mb-3 shadow-inner">
+          <!-- Logo SVG / Custom -->
+        </div>
+        <h1 class="font-extrabold text-sm leading-snug tracking-wide text-white">SM SAINS ALAM SHAH</h1>
+        <p class="text-[11px] text-amber-400 font-semibold tracking-wider mt-0.5">CHITA USAHA JAYA</p>
+        <span class="mt-2 inline-block px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] text-slate-300 font-medium">
+          Sistem Jadual Waktu Janaan 2027
+        </span>
+      </div>
+
+      <nav class="flex-1 py-4 space-y-1">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn active w-full text-left px-5 py-3 text-sm font-medium flex items-center gap-3 hover:bg-white/5 transition">
+          <span class="text-base">📊</span> <span>Dashboard & SPI/KP2027</span>
+        </button>
+        <button onclick="switchTab('individu')" data-tab="individu" class="nav-btn w-full text-left px-5 py-3 text-sm font-medium flex items-center gap-3 hover:bg-white/5 transition">
+          <span class="text-base">👨‍🏫</span> <span>Jadual Individu Guru</span>
+        </button>
+        <button onclick="switchTab('kelas')" data-tab="kelas" class="nav-btn w-full text-left px-5 py-3 text-sm font-medium flex items-center gap-3 hover:bg-white/5 transition">
+          <span class="text-base">🏫</span> <span>Jadual Waktu Kelas (20)</span>
+        </button>
+        <button onclick="switchTab('sunting')" data-tab="sunting" class="nav-btn w-full text-left px-5 py-3 text-sm font-medium flex items-center gap-3 hover:bg-white/5 transition">
+          <span class="text-base">✏️</span> <span>Suntingan & Jana Semula</span>
+        </button>
+        <button onclick="switchTab('relif')" data-tab="relif" class="nav-btn w-full text-left px-5 py-3 text-sm font-medium flex items-center gap-3 hover:bg-white/5 transition">
+          <span class="text-base">🔄</span> <span>Sistem Janaan Relif</span>
+        </button>
+        <button onclick="switchTab('pmk')" data-tab="pmk" class="nav-btn w-full text-left px-5 py-3 text-sm font-medium flex items-center gap-3 hover:bg-white/5 transition">
+          <span class="text-base">🌟</span> <span>Relif Bergilir PMK (T1)</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-white/10 text-[11px] text-slate-400 space-y-1">
+        <div class="flex justify-between">
+          <span>Model Masa:</span>
+          <span class="text-slate-200 font-semibold">Blok 50 Minit</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Penyelarasan W5:</span>
+          <span class="text-emerald-400 font-semibold">10:20 Pagi</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Balik Jumaat:</span>
+          <span class="text-amber-400 font-semibold">12:00 Tgh Hari</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- KANDUNGAN UTAMA -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- HEADER ATAS -->
+      <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="header-logo-box" class="lg:hidden w-11 h-11 rounded-lg bg-navy-50 p-1 flex items-center justify-center shrink-0"></div>
+            <div class="min-w-0">
+              <h2 class="text-base sm:text-lg font-extrabold text-navy-900 truncate">
+                Sistem Jadual Waktu Janaan SM Sains Alam Shah
+              </h2>
+              <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+                Pengurusan Jadual Waktu, Analisis SPI Bil. 9/2016 & KP2027, Janaan Relif & Giliran PMK — Tahun 2027
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input type="file" id="logo-upload-input" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleLogoUpload(event)" />
+            <button onclick="document.getElementById('logo-upload-input').click()"
+              class="px-3 py-2 rounded-lg text-xs font-semibold bg-navy-50 text-navy-800 hover:bg-navy-100 border border-navy-100 transition flex items-center gap-1.5">
+              <span>🖼️</span> <span>Tukar Logo Sekolah</span>
+            </button>
+            <button id="reset-logo-btn" onclick="resetSchoolLogo()" class="hidden px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition" title="Guna Logo Asal ASiS">
+              ↺
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB NAVIGASI MOBILE / TABLET -->
+        <div class="lg:hidden px-3 pb-2.5 flex gap-1.5 overflow-x-auto">
+          <button onclick="switchTab('dashboard')" data-mtab="dashboard" class="mobile-tab active shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">📊 Dashboard</button>
+          <button onclick="switchTab('individu')" data-mtab="individu" class="mobile-tab shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">👨‍🏫 Individu</button>
+          <button onclick="switchTab('kelas')" data-mtab="kelas" class="mobile-tab shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">🏫 20 Kelas</button>
+          <button onclick="switchTab('sunting')" data-mtab="sunting" class="mobile-tab shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">✏️ Suntingan</button>
+          <button onclick="switchTab('relif')" data-mtab="relif" class="mobile-tab shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">🔄 Relif</button>
+          <button onclick="switchTab('pmk')" data-mtab="pmk" class="mobile-tab shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">🌟 PMK T1</button>
+        </div>
+      </header>
+
+      <!-- MAIN CONTENT AREA -->
+      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: DASHBOARD & SPI/KP2027                             -->
+        <!-- ========================================================= -->
+        <section id="tab-dashboard" class="tab-section space-y-6">
+          <!-- KPI Cards -->
+          <div id="kpi-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4"></div>
+
+          <!-- Carta Interaktif -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-sm text-navy-900">12 Mata Pelajaran Tertinggi (Jam / Minggu)</h3>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-navy-50 text-navy-800 font-semibold">Blok 50m</span>
+              </div>
+              <div class="h-64 relative">
+                <canvas id="chart-subjects"></canvas>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-sm text-navy-900">Taburan Beban Mengajar Guru (Blok / Minggu)</h3>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">Semua Guru</span>
+              </div>
+              <div class="h-64 relative">
+                <canvas id="chart-teachers"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Semakan Silang SPI Bil. 9/2016 & KP2027 -->
+          <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 bg-navy-800 text-white flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-sm sm:text-base">Semakan Silang Pematuhan SPI Bil. 9/2016 (KSSM) & KP2027 (Tingkatan 1)</h3>
+                <p class="text-xs text-slate-300">Pengiraan dinamik jam setahun berdasarkan blok 50 minit dan bilangan minggu PdP aktif</p>
+              </div>
+              <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl">
+                <label for="spi-weeks-input" class="text-xs font-semibold text-amber-300">Minggu PdP Aktif/Tahun:</label>
+                <input id="spi-weeks-input" type="number" min="32" max="42" value="39" onchange="renderDashboard()"
+                  class="w-16 rounded-lg bg-white text-navy-900 font-bold text-center text-sm py-1 px-2 focus:outline-none" />
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 uppercase font-bold">
+                  <tr>
+                    <th class="px-4 py-3 border-b">Peringkat / Kurikulum</th>
+                    <th class="px-4 py-3 border-b">Mata Pelajaran</th>
+                    <th class="px-3 py-3 border-b text-center">Blok/Mgg</th>
+                    <th class="px-3 py-3 border-b text-center">Tempoh</th>
+                    <th class="px-3 py-3 border-b text-center">Jam/Thn</th>
+                    <th class="px-3 py-3 border-b text-center">Min. SPI/KP2027</th>
+                    <th class="px-4 py-3 border-b">Status & Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="spi-table-body" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Ringkasan Analisis Mata Pelajaran -->
+          <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="font-bold text-sm sm:text-base text-navy-900">Analisis Jumlah Keseluruhan Masa Mengikut Mata Pelajaran</h3>
+              <span class="text-xs text-slate-500 font-medium">Janaan Langsung Daripada Data Induk</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 uppercase font-bold">
+                  <tr>
+                    <th class="px-4 py-2.5 border-b w-12 text-center">Bil</th>
+                    <th class="px-4 py-2.5 border-b">Kod MP</th>
+                    <th class="px-4 py-2.5 border-b">Nama Mata Pelajaran</th>
+                    <th class="px-3 py-2.5 border-b text-center">Bil. Guru</th>
+                    <th class="px-3 py-2.5 border-b text-center">Bil. Blok/Mgg</th>
+                    <th class="px-3 py-2.5 border-b text-center">Minit/Mgg</th>
+                    <th class="px-3 py-2.5 border-b text-center">Jam/Mgg</th>
+                  </tr>
+                </thead>
+                <tbody id="subject-analysis-body" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: JADUAL INDIVIDU GURU                               -->
+        <!-- ========================================================= -->
+        <section id="tab-individu" class="tab-section hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div class="flex-1 min-w-[240px] max-w-xl space-y-2">
+                <label class="block text-xs font-bold text-slate-600 uppercase">Cari & Pilih Guru</label>
+                <div class="flex gap-2">
+                  <input id="ind-search-input" type="text" placeholder="Taip nama guru untuk tapis..." oninput="filterTeacherDropdown()"
+                    class="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-navy-800 focus:outline-none" />
+                  <select id="ind-teacher-select" onchange="renderIndividualView()"
+                    class="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-navy-800 focus:outline-none"></select>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="openEditCurrentIndividualTeacher()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition">
+                  ✏️ Edit Nama / Jawatan
+                </button>
+                <button onclick="printSingleTeacher()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-navy-800 text-white hover:bg-navy-900 shadow-xs transition">
+                  🖨️ Cetak Jadual Guru Ini
+                </button>
+                <button onclick="printAllTeachers()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 shadow-xs transition">
+                  🖨️ Cetak Semua Jadual Guru (Pukal)
+                </button>
+              </div>
+            </div>
+
+            <!-- Legend Warna -->
+            <div class="flex flex-wrap gap-2 text-[11px] pt-1">
+              <span class="px-2.5 py-1 rounded-md cell-perh font-semibold border border-blue-200">Perhimpunan (Isnin W1)</span>
+              <span class="px-2.5 py-1 rounded-md cell-t1 font-semibold border border-emerald-200">Tingkatan 1 (Sel–Jum, Anjakan KP2027)</span>
+              <span class="px-2.5 py-1 rounded-md cell-std font-semibold border border-teal-200">Standard (T2–T5 & Isnin)</span>
+              <span class="px-2.5 py-1 rounded-md cell-empty font-semibold border border-slate-300 text-slate-600">Waktu Senggang</span>
+              <span class="px-2.5 py-1 rounded-md cell-tamat font-semibold border border-slate-300">Tamat Persekolahan</span>
+            </div>
+          </div>
+
+          <!-- Paparan Jadual Guru Terpilih -->
+          <div id="ind-timetable-card" class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: JADUAL WAKTU KELAS (20 KELAS)                      -->
+        <!-- ========================================================= -->
+        <section id="tab-kelas" class="tab-section hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-wrap items-end justify-between gap-3">
+            <div class="min-w-[220px]">
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">Pilih Kelas (Tingkatan 1 – Tingkatan 5)</label>
+              <select id="cls-select" onchange="renderClassView()"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-navy-800 focus:outline-none"></select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="printSingleClass()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-navy-800 text-white hover:bg-navy-900 shadow-xs transition">
+                🖨️ Cetak Jadual Kelas Ini
+              </button>
+              <button onclick="printAllClasses()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 shadow-xs transition">
+                🖨️ Cetak Semua 20 Kelas
+              </button>
+            </div>
+          </div>
+
+          <div id="cls-timetable-card" class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: SUNTINGAN & JANA SEMULA                            -->
+        <!-- ========================================================= -->
+        <section id="tab-sunting" class="tab-section hidden space-y-6">
+          <!-- Bar Kawalan Utama -->
+          <div class="bg-navy-800 text-white rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 class="font-bold text-base">Pusat Suntingan Guru, Jadual & Penjanaan Semula</h3>
+              <p class="text-xs text-slate-300 mt-0.5">Sebarang penambahan guru, tukar jawatan, atau ubah suai petak akan dikemas kini secara automatik pada semua jadual & analisis.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="regenerateAll()" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-navy-900 shadow-sm transition">
+                ⚡ Jana Semula Jadual & Analisis Terkini
+              </button>
+              <button onclick="exportDataJSON()" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
+                ⬇️ Eksport JSON
+              </button>
+              <input type="file" id="import-json-input" accept="application/json" class="hidden" onchange="importDataJSON(event)" />
+              <button onclick="document.getElementById('import-json-input').click()" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
+                ⬆️ Import JSON
+              </button>
+              <button onclick="confirmResetData()" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-red-600/80 hover:bg-red-600 text-white transition">
+                ↺ Set Semula Data Asal
+              </button>
+            </div>
+          </div>
+
+          <!-- Status Semakan Pertindihan Masa Nyata -->
+          <div id="editor-clash-box"></div>
+
+          <!-- Tambah Guru Baharu & Senarai Guru -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+            <!-- Borang Tambah Guru -->
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+              <h4 class="font-bold text-sm text-navy-900 border-b pb-2">➕ Tambah Guru Baharu</h4>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Penuh Guru</label>
+                <input id="new-teacher-name" type="text" placeholder="Cth: ENCIK AHMAD BIN ALI"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:ring-2 focus:ring-navy-800 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jawatan / Peranan</label>
+                <select id="new-teacher-role" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-navy-800 focus:outline-none">
+                  <option value="Guru Akademik">Guru Akademik</option>
+                  <option value="Kaunselor">Kaunselor</option>
+                  <option value="GKMP">GKMP (Dikecualikan Relif)</option>
+                  <option value="GPK Kokurikulum">GPK Kokurikulum (Dikecualikan Relif)</option>
+                  <option value="GPK HEM">GPK HEM (Dikecualikan Relif)</option>
+                  <option value="GPK Pentadbiran (GPK1)">GPK Pentadbiran (GPK1) (Dikecualikan Relif)</option>
+                  <option value="Pengetua">Pengetua (Dikecualikan Relif)</option>
+                </select>
+              </div>
+              <button onclick="addNewTeacher()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-navy-800 hover:bg-navy-900 text-white transition">
+                Simpan & Tambah Guru
+              </button>
+            </div>
+
+            <!-- Suntingan Petak Jadual Interaktif -->
+            <div class="xl:col-span-2 bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                <h4 class="font-bold text-sm text-navy-900">🗓️ Sunting Petak Jadual Guru (Klik Mana-Mana Petak)</h4>
+                <select id="editor-teacher-select" onchange="renderEditorTimetable()"
+                  class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-navy-800 focus:outline-none"></select>
+              </div>
+              <div id="editor-timetable-grid" class="overflow-x-auto"></div>
+            </div>
+          </div>
+
+          <!-- Jadual Pengurusan Senarai Guru (Edit Nama / Jawatan / Padam) -->
+          <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h4 class="font-bold text-sm text-navy-900">Senarai Semua Guru & Penetapan Jawatan (Pentadbir / GKMP / Guru Akademik)</h4>
+              <input id="manage-teacher-filter" type="text" placeholder="Cari guru..." oninput="renderManageTeachersTable()"
+                class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:ring-2 focus:ring-navy-800 focus:outline-none" />
+            </div>
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 uppercase font-bold sticky top-0 z-10">
+                  <tr>
+                    <th class="px-3 py-2.5 border-b w-12 text-center">Bil</th>
+                    <th class="px-3 py-2.5 border-b">Nama Guru</th>
+                    <th class="px-3 py-2.5 border-b">Jawatan / Peranan</th>
+                    <th class="px-3 py-2.5 border-b text-center">Blok PdP</th>
+                    <th class="px-3 py-2.5 border-b text-center">Layak Relif?</th>
+                    <th class="px-3 py-2.5 border-b text-center">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="manage-teachers-body" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 5: SISTEM JANAAN RELIF (GURU GANTI)                   -->
+        <!-- ========================================================= -->
+        <section id="tab-relif" class="tab-section hidden space-y-5">
+          <!-- Notis Pengecualian Pentadbir & GKMP -->
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-wrap items-start gap-3">
+            <span class="text-xl">🛡️</span>
+            <div class="text-xs text-amber-900 space-y-1 flex-1">
+              <p class="font-bold">Dasar Pengecualian Automatik Sistem Relif SM Sains Alam Shah:</p>
+              <p>Kumpulan Pentadbir (<strong>Pengetua, GPK Pentadbiran, GPK HEM, GPK Kokurikulum</strong>) dan semua <strong>GKMP</strong> dikecualikan secara automatik daripada senarai calon guru relif. Sistem memilih guru yang <strong>tiada kelas pada masa tersebut</strong> dan mempunyai <strong>bilangan waktu paling sedikit pada hari berkenaan</strong>.</p>
+              <div id="excluded-admins-badges" class="flex flex-wrap gap-1.5 pt-1"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- Panel Pilihan Tarikh & Guru Tidak Hadir -->
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+              <h3 class="font-bold text-sm text-navy-900 border-b pb-2">1. Tetapan Tarikh & Guru Tidak Hadir</h3>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Tarikh</label>
+                  <input id="relief-date-input" type="date" onchange="syncReliefDayFromDate()"
+                    class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold focus:ring-2 focus:ring-navy-800 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Hari Persekolahan</label>
+                  <select id="relief-day-select" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold focus:ring-2 focus:ring-navy-800 focus:outline-none">
+                    <option value="ISNIN">ISNIN</option>
+                    <option value="SELASA">SELASA</option>
+                    <option value="RABU">RABU</option>
+                    <option value="KHAMIS">KHAMIS</option>
+                    <option value="JUMAAT">JUMAAT</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Sebab Ketidakhadiran</label>
+                <select id="relief-reason-select" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold focus:ring-2 focus:ring-navy-800 focus:outline-none">
+                  <option value="Cuti Sakit (MC)">Cuti Sakit (MC)</option>
+                  <option value="Kursus / Mesyuarat Rasmi">Kursus / Mesyuarat Rasmi</option>
+                  <option value="Cuti Rehat Khas (CRK)">Cuti Rehat Khas (CRK)</option>
+                  <option value="Urusan Rasmi / Pengiring">Urusan Rasmi / Pengiring</option>
+                </select>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-600">Pilih Guru Tidak Hadir (Boleh &gt;1)</label>
+                  <button onclick="clearAbsentSelection()" class="text-[11px] text-crimson-600 font-semibold hover:underline">Kosongkan</button>
+                </div>
+                <input id="relief-absent-search" type="text" placeholder="Cari nama guru..." oninput="renderAbsentChecklist()"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs mb-2 focus:ring-2 focus:ring-navy-800 focus:outline-none" />
+                <div id="relief-absent-list" class="max-h-60 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100"></div>
+              </div>
+
+              <button onclick="generateReliefPlan()" class="w-full py-3 rounded-xl text-xs font-extrabold bg-navy-800 hover:bg-navy-900 text-white shadow-sm transition">
+                🔄 Jana Guru Relif Automatik
+              </button>
+            </div>
+
+            <!-- Panel Keputusan Janaan Relif -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                <div>
+                  <h3 class="font-bold text-sm text-navy-900">2. Jadual Guru Relif Dijana</h3>
+                  <p class="text-[11px] text-slate-500">Anda boleh menukar calon guru ganti secara manual melalui senarai juntai jika perlu.</p>
+                </div>
+                <button onclick="printReliefSlip()" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition">
+                  🖨️ Cetak Slip / Jadual Relif Harian
+                </button>
+              </div>
+              <div id="relief-results-container">
+                <div class="text-center py-12 text-slate-400 text-sm">
+                  Sila pilih tarikh/hari dan tandakan sekurang-kurangnya seorang guru tidak hadir, kemudian klik <strong>Jana Guru Relif Automatik</strong>.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 6: RELIF BERGILIR PMK (TINGKATAN 1)                   -->
+        <!-- ========================================================= -->
+        <section id="tab-pmk" class="tab-section hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 class="font-bold text-base text-navy-900">Sistem Relif Bergilir Program Pembangunan Karakter (PMK — Tingkatan 1)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Slot W1 (07:30 – 07:45 pagi, 15 minit) pada Selasa, Rabu, Khamis & Jumaat bagi kelas <strong>1 A, 1 B, 1 C & 1 D</strong> (16 slot/minggu). Setiap guru digilirkan sekurang-kurangnya <strong>1 kali</strong> tanpa bertindih dengan waktu PdP W1 mereka.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-2">
+                  <label class="text-xs font-semibold text-slate-600">Tempoh Kitaran:</label>
+                  <select id="pmk-weeks-select" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold">
+                    <option value="4" selected>4 Minggu (64 Slot)</option>
+                    <option value="8">8 Minggu (128 Slot)</option>
+                    <option value="12">12 Minggu (192 Slot)</option>
+                  </select>
+                </div>
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-lg">
+                  <input id="pmk-include-admins" type="checkbox" checked class="rounded text-navy-800" />
+                  <span>Libatkan Semua Guru (Termasuk Pentadbir/GKMP)</span>
+                </label>
+                <button onclick="generatePMKRotation()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-purple-700 hover:bg-purple-800 text-white shadow-xs transition">
+                  🌟 Jana Giliran Relif PMK
+                </button>
+                <button onclick="printPMKRoster()" class="px-4 py-2 rounded-xl text-xs font-bold bg-navy-800 hover:bg-navy-900 text-white shadow-xs transition">
+                  🖨️ Cetak Jadual PMK
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="pmk-output-container" class="space-y-5"></div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SKRIP UTAMA SISTEM JADUAL WAKTU JANAAN ASiS               -->
+  <!-- ========================================================= -->
+  <script>
+    // =========================================================================
+    // 1. KONSTANTA & DATA ASAL (JADUAL INDUK 2027 SM SAINS ALAM SHAH)
+    // =========================================================================
+    const DAYS = ['ISNIN', 'SELASA', 'RABU', 'KHAMIS', 'JUMAAT'];
+    const PMK_DAYS = ['SELASA', 'RABU', 'KHAMIS', 'JUMAAT'];
+    const ALL_CLASSES = [
+      '1 A','1 B','1 C','1 D',
+      '2 A','2 B','2 C','2 D',
+      '3 A','3 B','3 C','3 D',
+      '4 A','4 B','4 C','4 D',
+      '5 A','5 B','5 C','5 D'
+    ];
+    const EXCLUDED_RELIEF_ROLES = [
+      'Pengetua',
+      'GPK Pentadbiran (GPK1)',
+      'GPK HEM',
+      'GPK Kokurikulum',
+      'GKMP'
+    ];
+
+    // Peta Masa Tepat (Indeks 0..9 = W1..W10)
+    const TIME_MAP = {
+      T1: {
+        ISNIN:  ['07:30-08:00','08:00-08:50','08:50-09:10','09:10-10:00','10:00-10:50','10:50-11:40','11:40-12:30','12:30-12:50','12:50-13:40','13:40-14:30'],
+        SELKHA: ['07:30-07:45','07:45-08:35','08:35-09:25','09:25-10:20','10:20-11:10','11:10-12:00','12:00-12:50','12:50-13:40','13:40-14:30','TAMAT'],
+        JUMAAT: ['07:30-07:45','07:45-08:35','08:35-09:25','09:25-10:20','10:20-11:10','11:10-12:00','TAMAT','TAMAT','TAMAT','TAMAT']
+      },
+      T23: {
+        ISNIN:  ['07:30-08:00','08:00-08:50','08:50-09:10','09:10-10:00','10:00-10:50','10:50-11:40','11:40-12:30','12:30-12:50','12:50-13:40','13:40-14:30'],
+        SELKHA: ['07:30-08:20','08:20-09:10','09:10-09:30','09:30-10:20','10:20-11:10','11:10-12:00','12:00-12:50','12:50-13:40','13:40-14:30','TAMAT'],
+        JUMAAT: ['07:30-08:20','08:20-09:10','09:10-09:30','09:30-10:20','10:20-11:10','11:10-12:00','TAMAT','TAMAT','TAMAT','TAMAT']
+      },
+      T45: {
+        ISNIN:  ['07:30-08:00','08:00-08:50','08:50-09:40','09:40-10:00','10:00-10:50','10:50-11:40','11:40-12:30','12:30-12:50','12:50-13:40','13:40-14:30'],
+        SELKHA: ['07:30-08:20','08:20-09:10','09:10-10:00','10:00-10:20','10:20-11:10','11:10-12:00','12:00-12:50','12:50-13:40','13:40-14:30','TAMAT'],
+        JUMAAT: ['07:30-08:20','08:20-09:10','09:10-10:00','10:00-10:20','10:20-11:10','11:10-12:00','TAMAT','TAMAT','TAMAT','TAMAT']
+      }
+    };
+
+    const SUBJECT_NAMES = {
+      'BM': 'Bahasa Melayu',
+      'BI': 'Bahasa Inggeris',
+      'MATH': 'Matematik',
+      'BA': 'Bahasa Antarabangsa / Bahasa Asing',
+      'PAI': 'Pendidikan Islam',
+      'SEJ': 'Sejarah',
+      'SC': 'Sains',
+      'PAI/PM': 'Pendidikan Islam / Pendidikan Moral',
+      'BI/MATH': 'Bahasa Inggeris / Matematik (Gabungan)',
+      'SC/GEO': 'Sains / Geografi (Gabungan)',
+      'FZ': 'Fizik',
+      'MT': 'Matematik Tambahan',
+      'KIM': 'Kimia',
+      'BIO': 'Biologi',
+      'TND': 'TND (Elektif KP2027 Tingkatan 1)',
+      'GEO': 'Geografi',
+      'PK': 'Pendidikan Kesihatan',
+      'PJ': 'Pendidikan Jasmani',
+      'MZ/PSV': 'Pendidikan Muzik / Seni Visual',
+      'RBT/ASK': 'RBT / Asas Sains Komputer',
+      'PJK': 'Pendidikan Jasmani & Kesihatan',
+      'RBT': 'Reka Bentuk dan Teknologi',
+      'PMK': 'Program Pembangunan Karakter'
+    };
+
+    // Logo SVG Rasmi Binaan Khas SM Sains Alam Shah (ASiS)
+    const DEFAULT_ASIS_LOGO_SVG = `
+      <svg viewBox="0 0 140 155" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+        <defs>
+          <linearGradient id="shieldGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1E3A5F"/>
+            <stop offset="100%" stop-color="#0f233d"/>
+          </linearGradient>
+          <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fbbf24"/>
+            <stop offset="100%" stop-color="#D97706"/>
+          </linearGradient>
+        </defs>
+        <!-- Perisai Luar Emas -->
+        <path d="M12,12 L128,12 L128,74 C128,114 70,142 70,142 C70,142 12,114 12,74 Z" fill="url(#goldGrad)" stroke="#92400e" stroke-width="2"/>
+        <!-- Perisai Dalam Biru Diraja -->
+        <path d="M18,18 L122,18 L122,73 C122,108 70,134 70,134 C70,134 18,108 18,73 Z" fill="url(#shieldGrad)"/>
+        <!-- Jalur Merah Kanan/Bawah -->
+        <path d="M18,42 L122,42 L122,56 L18,56 Z" fill="#B91C1C"/>
+        <!-- Teks Atas -->
+        <text x="70" y="33" text-anchor="middle" fill="#fbbf24" font-size="8.5" font-weight="800" font-family="Inter, sans-serif">SM SAINS ALAM SHAH</text>
+        <text x="70" y="52" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" letter-spacing="2" font-family="Inter, sans-serif">ASiS</text>
+        <!-- Motif Atom Sains -->
+        <g transform="translate(70,86)" stroke="#fbbf24" stroke-width="1.6" fill="none">
+          <ellipse rx="24" ry="9" transform="rotate(30)"/>
+          <ellipse rx="24" ry="9" transform="rotate(-30)"/>
+          <ellipse rx="24" ry="9" transform="rotate(90)"/>
+          <circle r="4.5" fill="#fbbf24"/>
+        </g>
+        <!-- Obor / Buku Ringkas -->
+        <path d="M52,110 Q70,104 88,110 L84,118 Q70,113 56,118 Z" fill="#ffffff" opacity="0.92"/>
+        <!-- Reben Moto Bawah -->
+        <rect x="14" y="133" width="112" height="17" rx="4" fill="#B91C1C" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="70" y="144.5" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" letter-spacing="0.8" font-family="Inter, sans-serif">CHITA USAHA JAYA</text>
+      </svg>
+    `;
+
+    // Data Asal 54 Guru Sebenar SM Sains Alam Shah (Jadual Induk 2027)
+    const INITIAL_RAW_TEACHERS = [
+      [2,"CIK CHA MOOI CHIN","Guru Akademik",{"ISNIN":{"1":"TND-1 C","3":"PAI/PM-3 D","5":"TND-1 A"},"SELASA":{"5":"TND-1 B","6":"PAI/PM-3 D"},"RABU":{"0":"RBT/ASK-2 C","2":"TND-1 D","7":"TND-1 A"},"KHAMIS":{"0":"PAI/PM-3 D","7":"TND-1 C"},"JUMAAT":{"1":"RBT/ASK-2 C","4":"TND-1 D","5":"TND-1 B"}}],
+      [3,"CIK HALLIJAH BINTI HUSSIN","Guru Akademik",{"ISNIN":{"2":"BI-5 B","6":"BI-1 B","9":"BI/MATH-4 D"},"SELASA":{"1":"BI-1 B","2":"BI-5 B","5":"BI-2 A"},"RABU":{"2":"BI/MATH-5 B","4":"BI-2 A","5":"BI-4 D"},"KHAMIS":{"0":"BI/MATH-2 A","1":"BI-4 D","4":"BI-1 B"},"JUMAAT":{"0":"BI-4 D","2":"BI-5 B","4":"BI-2 A"}}],
+      [4,"CIK NUR HAZIRAH BINTI ZAKUAN","Guru Akademik",{"ISNIN":{"1":"SC/GEO-3 B","3":"SC/GEO-3 C","5":"SEJ-3 A"},"SELASA":{"1":"SC/GEO-1 D","4":"GEO-1 D","6":"GEO-1 B"},"RABU":{"1":"SEJ-3 A","4":"SEJ-3 D","5":"GEO-3 B","6":"SC/GEO-2 D"},"KHAMIS":{"1":"SC/GEO-2 A","4":"SEJ-3 D","6":"GEO-2 D"},"JUMAAT":{"0":"GEO-3 C","4":"SC/GEO-1 B","5":"GEO-2 A"}}],
+      [5,"CIK NURUL FADZILAH BINTI NORDIN","Guru Akademik",{"ISNIN":{"3":"PAI/PM-3 D","4":"PAI-3 B"},"SELASA":{"4":"PAI-4 B","5":"PAI-1 A","6":"PAI/PM-3 D"},"RABU":{"5":"PAI-1 A","6":"PAI-3 B"},"KHAMIS":{"0":"PAI/PM-3 D","2":"PAI-4 B","6":"PAI-3 B"},"JUMAAT":{"0":"PAI-4 B","5":"PAI-1 A"}}],
+      [6,"CIK ROZANA BINTI ZAHARUDDIN","Guru Akademik",{"ISNIN":{"1":"BA-4 A","4":"BA-5 B","6":"SC/GEO-3 A"},"SELASA":{"3":"BA-2 A","5":"GEO-3 D","7":"BA-1 A"},"RABU":{"3":"BA-3 A","5":"GEO-3 A","6":"BA-5 B"},"KHAMIS":{"1":"BA-1 A","3":"SC/GEO-3 D","4":"BA-4 A"},"JUMAAT":{"0":"BA-2 A","5":"BA-3 A"}}],
+      [7,"CIK SITI BADRIYYAH BINTI MEGAT MOHAMED YUSOFF","Guru Akademik",{"ISNIN":{"2":"BM-5 A","5":"BM-1 C","6":"BM-5 C"},"SELASA":{"0":"BM-5 C","1":"BM-5 A"},"RABU":{"5":"BM-5 A","7":"BM-1 C"},"KHAMIS":{"1":"BM-5 C","5":"BM-1 C","6":"BM-5 A"},"JUMAAT":{"1":"BM-5 C","4":"BM-1 C"}}],
+      [8,"CIK SITI NUR ALIA SYAKIRAH BINTI ABD NASIR","Guru Akademik",{"ISNIN":{"1":"BA-4 A","4":"BA-5 C","6":"BM-2 A"},"SELASA":{"3":"BA-2 A","4":"BM-2 A","7":"BA-1 A"},"RABU":{"0":"BM-2 A","3":"BA-3 A","6":"BA-5 C"},"KHAMIS":{"1":"BA-1 A","4":"BA-4 A","6":"BM-2 A"},"JUMAAT":{"0":"BA-2 A","5":"BA-3 A"}}],
+      [9,"CIK YOO HAE NA","Guru Akademik",{"ISNIN":{"1":"BA-4 A","4":"BA-5 C"},"SELASA":{"3":"BA-2 A","7":"BA-1 A"},"RABU":{"3":"BA-3 A","6":"BA-5 C"},"KHAMIS":{"1":"BA-1 A","4":"BA-4 A"},"JUMAAT":{"0":"BA-2 A","5":"BA-3 A"}}],
+      [10,"ENCIK AHMAD SABIREN BIN AHMAD BASHAH","Guru Akademik",{"ISNIN":{"3":"SC/GEO-1 C","5":"SC-1 D","9":"FZ-5 A"},"SELASA":{"1":"SC/GEO-1 D","4":"SC-1 C","5":"FZ-5 A"},"RABU":{"1":"SC-1 C","5":"SC-1 D","6":"FZ-4 C"},"KHAMIS":{"1":"FZ-4 C","5":"SC-1 D","6":"SC-1 C"},"JUMAAT":{"1":"FZ-5 A","4":"FZ-4 C"}}],
+      [11,"ENCIK ATAN BIN SELAMAT","GPK HEM",{"ISNIN":{"1":"PAI/PM-1 D","6":"PAI/PM-1 D"},"KHAMIS":{"0":"PJK-4 A"},"JUMAAT":{"2":"PAI/PM-1 D"}}],
+      [12,"ENCIK AZMI BIN FABIL","Guru Akademik",{"ISNIN":{"1":"TND-1 C","5":"TND-1 A","6":"RBT/ASK-3 B"},"SELASA":{"0":"RBT-3 A","3":"RBT-3 D","5":"TND-1 B"},"RABU":{"2":"TND-1 D","5":"RBT-3 D","7":"TND-1 A"},"KHAMIS":{"1":"RBT-3 A","3":"RBT/ASK-3 B","7":"TND-1 C"},"JUMAAT":{"4":"TND-1 D","5":"TND-1 B"}}],
+      [13,"ENCIK AZMI BIN MOHAMED","Guru Akademik",{"ISNIN":{"1":"BM-3 C","2":"BM-4 B","6":"BM-4 D"},"SELASA":{"1":"BM-3 C","2":"BM-4 D","5":"BM-4 D","6":"BM-1 A"},"RABU":{"0":"BM-4 B","2":"BM-1 A","6":"BM-3 C"},"KHAMIS":{"4":"BM-3 C","5":"BM-4 D","7":"BM-1 A","8":"BM-4 B"},"JUMAAT":{"2":"BM-4 B","4":"BM-1 A"}}],
+      [14,"ENCIK FAIZRUL AZMI BIN SULAIMAN","Guru Akademik",{"ISNIN":{"1":"BA-4 C","3":"SEJ-3 B","4":"BA-5 A"},"SELASA":{"0":"SEJ-3 C","3":"BA-2 C","7":"BA-1 C"},"RABU":{"1":"SEJ-3 B","3":"BA-3 C","6":"BA-5 A"},"KHAMIS":{"1":"BA-1 C","4":"BA-4 C","6":"SEJ-3 C"},"JUMAAT":{"0":"BA-2 C","5":"BA-3 C"}}],
+      [15,"ENCIK FAKHRUL ADABI BIN AHMAD","Guru Akademik",{"ISNIN":{"3":"PK-1 D","4":"PK-3 D","8":"PAI/PM-4 C"},"SELASA":{"0":"PJ-2 D","2":"PJ-1 D"},"RABU":{"0":"PJ-3 D","1":"PJK-5 D","3":"PK-2 D"},"KHAMIS":{"0":"PJK-4 D","8":"PAI/PM-4 C"},"JUMAAT":{"5":"PAI/PM-4 C"}}],
+      [16,"ENCIK KAUNSELOR BARU","Kaunselor",{}],
+      [17,"ENCIK MOHAMAD HANAFI BIN MISROH","Guru Akademik",{"ISNIN":{"3":"SEJ-2 A","4":"PAI-1 B","6":"SEJ-1 C"},"SELASA":{"5":"PAI-1 C","6":"PK-3 B"},"RABU":{"0":"PJ-3 B","2":"PAI-1 C","6":"SEJ-1 B","7":"PAI-1 B"},"KHAMIS":{"3":"SEJ-2 A","5":"SEJ-1 B","6":"PAI-1 B"},"JUMAAT":{"1":"PAI-1 C","2":"SEJ-1 C"}}],
+      [18,"ENCIK MOHAMED AMIR ALI BIN CHE OTHMAN","Guru Akademik",{"ISNIN":{"2":"MT-4 D","5":"MATH-3 D","9":"BI/MATH-4 B"},"SELASA":{"0":"MATH-4 B","4":"MATH-3 D","6":"MATH-3 C"},"RABU":{"2":"MATH-4 B","5":"MATH-3 C","6":"MT-4 D"},"KHAMIS":{"0":"MATH-3 C","5":"MATH-4 B","8":"MT-4 D"},"JUMAAT":{"1":"BI/MATH-3 D","4":"MATH-3 D"}}],
+      [19,"ENCIK MOHD FAUZI BIN SUNARY","GPK Kokurikulum",{"ISNIN":{"6":"RBT/ASK-3 C"},"SELASA":{"2":"PJ-1 A"},"RABU":{"1":"PJK-5 A"},"KHAMIS":{"0":"PJK-4 C","3":"RBT/ASK-3 C","5":"PK-1 A"}}],
+      [20,"ENCIK MOHD. AZMAN BIN MUHAMMAD","Pengetua",{}],
+      [21,"ENCIK MOHD. HAFIZ BIN MAHAT","GKMP",{"ISNIN":{"3":"MATH-1 B","5":"MATH-2 B"},"SELASA":{"1":"MATH-2 B"},"RABU":{"4":"MATH-1 B","6":"MATH-2 B"},"KHAMIS":{"0":"BI/MATH-2 B"},"JUMAAT":{"1":"MATH-1 B"}}],
+      [22,"ENCIK MOHD. IZZAT BIN SABAN@HASAN","Guru Akademik",{"ISNIN":{"2":"MATH-5 C","6":"MATH-5 D","9":"BI/MATH-4 C"},"SELASA":{"2":"MATH-4 C","5":"MATH-5 D","6":"MATH-5 C","7":"BI/MATH-5 C"},"RABU":{"2":"BI/MATH-5 D","4":"MATH-4 C","6":"MATH-1 D"},"KHAMIS":{"2":"MATH-1 D","5":"MATH-5 C","6":"MATH-5 D"},"JUMAAT":{"1":"MATH-1 D","2":"MATH-4 C"}}],
+      [23,"ENCIK MUHAMMAD AMIR SYAHMI BIN AHMAD NORDIN","Guru Akademik",{"ISNIN":{"1":"KIM-5 C","5":"KIM-4 C","9":"KIM-5 D"},"SELASA":{"1":"KIM-4 C","4":"KIM-4 D","6":"KIM-5 D"},"RABU":{"1":"KIM-4 C","2":"KIM-4 D"},"KHAMIS":{"0":"PJK-4 B","2":"KIM-5 C"},"JUMAAT":{"0":"KIM-5 C","4":"KIM-4 D","5":"KIM-5 D"}}],
+      [24,"ENCIK MUHAMMAD SYAHMI BIN YUHASRI ÁZAN","GKMP",{"ISNIN":{"1":"SC/GEO-3 B"},"SELASA":{"0":"SC-3 B","2":"PJ-1 C"},"RABU":{"1":"FZ-4 B","6":"PK-1 C"},"KHAMIS":{"1":"SC-3 B","6":"FZ-4 B"},"JUMAAT":{"4":"SC-3 B","5":"FZ-4 B"}}],
+      [25,"ENCIK SHAHRUL RIDZWAN BIN HASBULLAH","Guru Akademik",{"ISNIN":{"1":"BM-2 D","3":"BM-3 A","4":"BM-4 C"},"SELASA":{"0":"BM-4 C","3":"BM-3 A","5":"BM-2 D","6":"BM-2 B"},"RABU":{"1":"BM-2 D","4":"BM-2 B","5":"BM-4 C"},"KHAMIS":{"1":"BM-2 D","3":"BM-3 A","4":"BM-2 B"},"JUMAAT":{"1":"BM-4 C","3":"BM-2 B","4":"BM-3 A"}}],
+      [26,"ENCIK SYED MOHD FAIZ BIN SYED AMIL","Guru Akademik",{"ISNIN":{"1":"BA-4 D","4":"BA-5 D"},"SELASA":{"0":"PJ-2 A","3":"BA-2 D","7":"BA-1 D"},"RABU":{"0":"RBT/ASK-2 B","3":"BA-3 D","6":"BA-5 D"},"KHAMIS":{"1":"BA-1 D","4":"BA-4 D","5":"PK-2 A"},"JUMAAT":{"0":"BA-2 D","1":"RBT/ASK-2 B","5":"BA-3 D"}}],
+      [27,"ENCIK ZULKIFLI BIN AHMAD","Guru Akademik",{"ISNIN":{"5":"SC-2 C","6":"SC/GEO-3 A","9":"FZ-5 C"},"SELASA":{"1":"SC-2 C","2":"FZ-5 C","4":"FZ-5 D","5":"SC-3 A"},"RABU":{"0":"PJ-3 A","3":"SC/GEO-2 C","4":"SC-2 C","5":"FZ-5 D"},"KHAMIS":{"0":"SC-3 A","4":"PK-3 A","5":"FZ-5 D"},"JUMAAT":{"3":"SC-3 A","4":"FZ-5 C"}}],
+      [28,"ENCIK ZULKIFLI BIN HAMZAH","Guru Akademik",{"ISNIN":{"1":"MT-5 B","4":"MT-4 A","6":"RBT-2 D"},"SELASA":{"0":"PJ-2 C"},"RABU":{"0":"RBT-2 D","6":"RBT-2 A"},"KHAMIS":{"2":"MT-5 B","4":"RBT-2 A","5":"PK-2 C","6":"MT-4 A"},"JUMAAT":{"1":"MT-5 B","2":"MT-4 A"}}],
+      [29,"PUAN BADARIAH BINTI ABDUL RAHMAN","Guru Akademik",{"ISNIN":{"5":"PAI-5 B","8":"PAI/PM-4 C"},"SELASA":{"2":"PAI-5 D","4":"PAI-3 A","5":"PAI-5 B"},"RABU":{"4":"PAI-5 B"},"KHAMIS":{"0":"PAI-5 D","5":"PAI-3 A","8":"PAI/PM-4 C"},"JUMAAT":{"0":"PAI-3 A","4":"PAI-5 D","5":"PAI/PM-4 C"}}],
+      [30,"PUAN DAYANG HALIZA BINTI ABANG AHMAD","Guru Akademik",{"ISNIN":{"4":"MATH-3 A","5":"MATH-3 B","9":"BI/MATH-4 D"},"SELASA":{"1":"MATH-1 C","5":"MATH-3 B","6":"MATH-3 A"},"RABU":{"1":"MATH-4 D","5":"MATH-1 C","6":"MATH-3 A","7":"BI/MATH-3 A"},"KHAMIS":{"0":"MATH-3 B","2":"MATH-1 C","6":"MATH-4 D"},"JUMAAT":{"1":"BI/MATH-3 B","5":"MATH-4 D"}}],
+      [31,"PUAN IRUWANI BINTI PAUZAI","Guru Akademik",{"ISNIN":{"6":"BM-5 B","8":"BM-5 D"},"SELASA":{"0":"BM-5 D","5":"BM-1 D","6":"BM-5 B"},"RABU":{"1":"BM-1 D","4":"BM-5 D","7":"BM-1 D"},"KHAMIS":{"0":"BM-5 B","1":"BM-5 D","7":"BM-1 D"},"JUMAAT":{"5":"BM-5 B"}}],
+      [32,"PUAN JAMILAH BINTI ISMAIL","Guru Akademik",{"ISNIN":{"3":"SEJ-2 D","4":"SEJ-2 B","9":"SEJ-5 B"},"SELASA":{"0":"SEJ-4 D","4":"SEJ-2 D","5":"SEJ-4 B"},"RABU":{"4":"SEJ-4 D"},"KHAMIS":{"1":"SEJ-5 B","4":"SEJ-5 D","5":"SEJ-2 B"},"JUMAAT":{"0":"SEJ-5 D","4":"SEJ-4 B"}}],
+      [33,"PUAN NABILA BINTI ABDUL LATIF","Guru Akademik",{"ISNIN":{"1":"BI-3 A","6":"BI-1 A","9":"BI/MATH-4 C"},"SELASA":{"1":"BI-1 A","3":"BI-3 C","5":"BI-4 C"},"RABU":{"1":"BI-3 C","2":"BI-4 C","4":"BI-3 A","7":"BI/MATH-3 A"},"KHAMIS":{"1":"BI-3 C","4":"BI-1 A","6":"BI-3 A"},"JUMAAT":{"0":"BI-4 C","1":"BI/MATH-3 C"}}],
+      [34,"PUAN NAJWA HUDA BINTI SHAHARIL","Guru Akademik",{"ISNIN":{"3":"SC/GEO-3 C","5":"SC-3 C","8":"FZ-4 D"},"SELASA":{"1":"SC-3 D","4":"SC-3 C","6":"SC-2 D"},"RABU":{"0":"FZ-4 D","4":"SC-3 C","6":"SC/GEO-2 D"},"KHAMIS":{"3":"SC/GEO-3 D","4":"SC-2 D","6":"SC-3 D"},"JUMAAT":{"0":"SC-3 D","2":"FZ-4 D","4":"SC-2 D"}}],
+      [35,"PUAN NOR SHAWALNI BINTI JOHARI","Guru Akademik",{"ISNIN":{"1":"SC-2 A","6":"SC/GEO-2 B","8":"FZ-5 B"},"SELASA":{"1":"FZ-5 B","2":"FZ-4 A","5":"SC-2 B"},"RABU":{"4":"FZ-4 A","5":"SC-2 A"},"KHAMIS":{"1":"SC/GEO-2 A","3":"SC-2 B","6":"FZ-5 B"},"JUMAAT":{"0":"FZ-4 A","3":"SC-2 A","5":"SC-2 B"}}],
+      [36,"PUAN NORAISHAH BINTI AJMAIN","Guru Akademik",{"ISNIN":{"1":"PAI/PM-2 C","3":"PAI-2 B","5":"PAI-4 D"},"SELASA":{"1":"PAI-4 D","6":"PAI-5 A"},"RABU":{"5":"PAI-2 B","6":"PAI/PM-2 C"},"KHAMIS":{"1":"PAI/PM-2 C","2":"PAI-4 D","8":"PAI-5 A"},"JUMAAT":{"2":"PAI-5 A","4":"PAI-2 B"}}],
+      [37,"PUAN NORMALA BINTI AHMAD","Guru Akademik",{"ISNIN":{"1":"MT-5 D","4":"MATH-2 A"},"SELASA":{"1":"MATH-2 A","5":"MT-5 C","6":"MT-4 C"},"RABU":{"0":"MT-4 C","3":"MATH-2 A","4":"MT-5 C"},"KHAMIS":{"0":"BI/MATH-2 A","2":"MT-5 D","4":"MT-5 C","6":"MT-4 C"},"JUMAAT":{"1":"MT-5 D"}}],
+      [38,"PUAN NORWIRDA BINTI BAHARUDIN","Guru Akademik",{"ISNIN":{"3":"MATH-1 A","6":"MATH-5 A","9":"BI/MATH-4 A"},"SELASA":{"0":"MATH-5 B","2":"MATH-5 A","4":"MATH-4 A"},"RABU":{"0":"MATH-4 A","2":"BI/MATH-5 B","4":"MATH-1 A"},"KHAMIS":{"2":"MATH-1 A","4":"MATH-5 B"},"JUMAAT":{"0":"MATH-5 B","4":"MATH-4 A","5":"MATH-5 A"}}],
+      [39,"PUAN NUR AZEAN BINTI JUMIAN","Guru Akademik",{"ISNIN":{"6":"BI-1 A","8":"BI-5 A"},"SELASA":{"1":"BI-1 A","4":"BI-5 C","6":"BI-1 C","7":"BI/MATH-5 C"},"RABU":{"2":"BI/MATH-5 A","4":"BI-1 C"},"KHAMIS":{"0":"BI-5 C","4":"BI-1 A","5":"BI-5 A"},"JUMAAT":{"0":"BI-5 A","2":"BI-5 C","5":"BI-1 C"}}],
+      [40,"PUAN NUR NAJMAH BINTI AWANG","Guru Akademik",{"ISNIN":{"4":"MATH-2 D","6":"MATH-2 C","8":"MT-4 B"},"SELASA":{"4":"MT-5 A","5":"MATH-2 C","6":"MT-4 B"},"RABU":{"1":"MATH-2 C","4":"MATH-2 D","5":"MT-4 B"},"KHAMIS":{"0":"BI/MATH-2 D","2":"MT-5 A","5":"MATH-2 D"},"JUMAAT":{"4":"MT-5 A"}}],
+      [41,"PUAN NURATIKAH BINTI AHMAD","Guru Akademik",{"ISNIN":{"1":"PAI/PM-1 D","4":"BM-2 C","6":"PAI/PM-1 D","8":"PAI/PM-5 C"},"SELASA":{"1":"PAI-4 A","6":"BM-2 C"},"RABU":{"0":"PAI/PM-5 C","5":"PAI-4 A"},"KHAMIS":{"2":"PAI-4 A","4":"BM-2 C","6":"PAI/PM-5 C"},"JUMAAT":{"2":"PAI/PM-1 D","4":"BM-2 C"}}],
+      [42,"PUAN NURUL ADILA BINTI MOHD ROSHIDI","Guru Akademik",{"ISNIN":{"3":"SC/GEO-1 C","4":"GEO-1 C","6":"SC/GEO-2 B"},"SELASA":{"1":"MZ/PSV-3 A","4":"MZ/PSV-1 A"},"RABU":{"1":"MZ/PSV-2 A","3":"SC/GEO-2 C","5":"GEO-2 C"},"KHAMIS":{"1":"GEO-2 B","4":"MZ/PSV-1 C","6":"GEO-1 A"},"JUMAAT":{"1":"SC/GEO-1 A","3":"MZ/PSV-3 C","5":"MZ/PSV-2 C"}}],
+      [43,"PUAN NURUL HANISAH BINTI MOHD RAZIF","Guru Akademik",{"ISNIN":{"1":"BI-2 B","4":"PK-3 C","5":"BI-2 D"},"SELASA":{"0":"PJ-2 B","2":"PJ-1 B","4":"BI-2 B"},"RABU":{"0":"PJ-3 C","1":"PJK-5 C","3":"PK-2 B","5":"PK-1 B"},"KHAMIS":{"0":"BI/MATH-2 D","3":"BI-2 D","6":"BI-2 B"},"JUMAAT":{"1":"BI-2 D"}}],
+      [44,"PUAN NURUL IMAN BINTI ADAM","Guru Akademik",{"ISNIN":{"2":"BI-5 D","6":"BI-4 B","9":"BI/MATH-4 B"},"SELASA":{"2":"BI-4 B","4":"BI-2 C","6":"BI-1 D"},"RABU":{"0":"BI-5 D","2":"BI/MATH-5 D","4":"BI-1 D"},"KHAMIS":{"0":"BI/MATH-2 C","1":"BI-4 B","6":"BI-2 C","8":"BI-5 D"},"JUMAAT":{"3":"BI-2 C","5":"BI-1 D"}}],
+      [45,"PUAN QUAKE GEK TIN","Guru Akademik",{"ISNIN":{"1":"BIO-5 A","4":"SC-1 A","6":"BIO-4 A"},"SELASA":{"0":"BIO-4 A"},"RABU":{"0":"BIO-5 B","4":"BIO-5 A","6":"SC-1 A"},"KHAMIS":{"1":"BIO-4 A","4":"BIO-5 A","5":"BIO-5 B"},"JUMAAT":{"1":"SC/GEO-1 A","2":"SC-1 A","4":"BIO-5 B"}}],
+      [46,"PUAN RAMA LETCHUMY A/P ATHIMOOLAM","Guru Akademik",{"ISNIN":{"2":"BIO-4 C","4":"BIO-4 D","5":"BIO-5 D"},"SELASA":{"1":"BIO-5 D","4":"BIO-4 C","6":"BIO-4 D"},"RABU":{"1":"PJK-5 B","5":"BIO-5 C"},"KHAMIS":{"2":"BIO-4 C","8":"BIO-5 C"},"JUMAAT":{"1":"BIO-4 D","2":"BIO-5 D","5":"BIO-5 C"}}],
+      [47,"PUAN ROHANI BINTI MUSTAFA","Guru Akademik",{"ISNIN":{"3":"SEJ-2 C","5":"SEJ-5 C","6":"SEJ-4 C"},"SELASA":{"0":"SEJ-5 A","1":"SEJ-5 C"},"RABU":{"1":"SEJ-4 A"},"KHAMIS":{"1":"SEJ-5 A","3":"SEJ-2 C","5":"SEJ-4 C"},"JUMAAT":{"1":"SEJ-4 A"}}],
+      [48,"PUAN ROHAYA BINTI BAKAR","GKMP",{"ISNIN":{"1":"SC-1 B","5":"BIO-4 B"},"SELASA":{"1":"BIO-4 B"},"RABU":{"2":"SC-1 B","4":"BIO-4 B"},"KHAMIS":{"2":"SC-1 B"},"JUMAAT":{"4":"SC/GEO-1 B"}}],
+      [49,"PUAN SITI AMEERAH BT SHUKRAN","Guru Akademik",{"ISNIN":{"1":"SEJ-1 A","4":"SEJ-1 D","5":"PAI-2 A"},"SELASA":{"1":"PAI-2 D","5":"PAI-3 C","6":"PAI-2 A"},"RABU":{"1":"SEJ-1 A","5":"PAI-2 D"},"KHAMIS":{"5":"PAI-3 C","6":"SEJ-1 D"},"JUMAAT":{"1":"PAI-2 A","3":"PAI-2 D","4":"PAI-3 C"}}],
+      [50,"PUAN SITI NAZIRAH BINTI ISMAIL","GPK Pentadbiran (GPK1)",{}],
+      [51,"PUAN SITI SORAYA BINTI RAMLI","Guru Akademik",{"ISNIN":{"1":"PAI/PM-2 C","8":"PAI/PM-5 C"},"SELASA":{"1":"MZ/PSV-3 B","4":"MZ/PSV-1 B"},"RABU":{"0":"PAI/PM-5 C","1":"MZ/PSV-2 B","6":"PAI/PM-2 C"},"KHAMIS":{"1":"PAI/PM-2 C","4":"MZ/PSV-1 D","6":"PAI/PM-5 C"},"JUMAAT":{"3":"MZ/PSV-3 D","5":"MZ/PSV-2 D"}}],
+      [52,"PUAN SYATHIRAH BINTI ASMUNI","GKMP",{"ISNIN":{"1":"BA-4 B"},"SELASA":{"3":"BA-2 B","7":"BA-1 B"},"RABU":{"3":"BA-3 B"},"KHAMIS":{"1":"BA-1 B","4":"BA-4 B"},"JUMAAT":{"0":"BA-2 B","5":"BA-3 B"}}],
+      [53,"PUAN WAN ROSENINA BINTI WAN ABDUL RAHMAN","Guru Akademik",{"ISNIN":{"1":"BI-3 D","5":"BI-4 A","9":"BI/MATH-4 A"},"SELASA":{"4":"BI-3 B","6":"BI-1 C"},"RABU":{"1":"BI-3 D","4":"BI-1 C","6":"BI-4 A"},"KHAMIS":{"1":"BI-3 D","5":"BI-3 B","8":"BI-4 A"},"JUMAAT":{"1":"BI/MATH-3 D","3":"BI-3 B","5":"BI-1 C"}}],
+      [54,"PUAN WAN ROSMIYATI BINTI WAN MUSA","Guru Akademik",{"ISNIN":{"5":"BM-1 B","6":"BM-3 D","8":"BM-4 A"},"SELASA":{"0":"BM-3 D","3":"BM-3 B","6":"BM-4 A"},"RABU":{"1":"BM-1 B","2":"BM-4 A","4":"BM-3 B","6":"BM-3 D"},"KHAMIS":{"4":"BM-3 B","5":"BM-3 D","7":"BM-1 B"},"JUMAAT":{"0":"BM-3 B","2":"BM-1 B","5":"BM-4 A"}}],
+      [55,"PUAN ZURAIDAH BINTI JANTAN","Guru Akademik",{"ISNIN":{"2":"KIM-4 A","4":"KIM-4 B","5":"KIM-5 A"},"SELASA":{"4":"KIM-5 B","5":"KIM-4 A"},"RABU":{"0":"KIM-5 A","1":"KIM-5 B","6":"KIM-4 B"},"KHAMIS":{"0":"KIM-5 A","5":"KIM-4 A","8":"KIM-5 B"},"JUMAAT":{"1":"KIM-4 B"}}]
+    ];
+
+    // =========================================================================
+    // 2. STATE APLIKASI & PENYIMPANAN LOCALSTORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'asis_jadwal_2027_v1';
+    const LOGO_STORAGE_KEY = 'asis_custom_logo_v1';
+
+    let teachers = [];
+    let currentTab = 'dashboard';
+    let currentReliefPlan = [];
+    let currentReliefMeta = null;
+    let currentPMKPlan = null;
+    let editingCellCtx = null;
+    let editingTeacherId = null;
+    let confirmCallback = null;
+    let chartSubjectsInstance = null;
+    let chartTeachersInstance = null;
+
+    function buildInitialTeachers() {
+      return INITIAL_RAW_TEACHERS.map(row => ({
+        id: 'G' + row[0],
+        bil: row[0],
+        name: row[1],
+        role: row[2],
+        schedule: JSON.parse(JSON.stringify(row[3] || {}))
+      }));
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            teachers = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Gagal memuatkan localStorage:', e);
+      }
+      teachers = buildInitialTeachers();
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(teachers));
+      } catch (e) {
+        showToast('Amaran: Gagal menyimpan ke storan pelayar.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. FUNGSI UTILITI MASA, PERTINDIHAN & LOGO
+    // =========================================================================
+    function getLogoHTML(sizeClass = 'w-full h-full') {
+      const custom = localStorage.getItem(LOGO_STORAGE_KEY);
+      if (custom) {
+        return `<img src="${custom}" alt="Logo SM Sains Alam Shah" class="${sizeClass} object-contain rounded-lg" />`;
+      }
+      return DEFAULT_ASIS_LOGO_SVG;
+    }
+
+    function renderLogos() {
+      const html = getLogoHTML();
+      const sb = document.getElementById('sidebar-logo-box');
+      const hd = document.getElementById('header-logo-box');
+      if (sb) sb.innerHTML = html;
+      if (hd) hd.innerHTML = html;
+      const resetBtn = document.getElementById('reset-logo-btn');
+      if (resetBtn) {
+        resetBtn.classList.toggle('hidden', !localStorage.getItem(LOGO_STORAGE_KEY));
+      }
+    }
+
+    function handleLogoUpload(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Saiz imej terlalu besar (maksimum 2MB).', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          localStorage.setItem(LOGO_STORAGE_KEY, e.target.result);
+          renderLogos();
+          showToast('Logo rasmi SM Sains Alam Shah berjaya dikemas kini!', 'success');
+        } catch (err) {
+          showToast('Gagal menyimpan logo (storan penuh).', 'error');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetSchoolLogo() {
+      localStorage.removeItem(LOGO_STORAGE_KEY);
+      renderLogos();
+      showToast('Logo asal SM Sains Alam Shah dipulihkan.', 'info');
+    }
+
+    function getDayKey(day) {
+      if (day === 'ISNIN') return 'ISNIN';
+      if (day === 'JUMAAT') return 'JUMAAT';
+      return 'SELKHA';
+    }
+
+    function getFormGroupFromClass(cls) {
+      if (!cls) return 'T45';
+      const first = cls.trim().charAt(0);
+      if (first === '1') return 'T1';
+      if (first === '2' || first === '3') return 'T23';
+      return 'T45';
+    }
+
+    function parseSlot(val) {
+      if (!val || typeof val !== 'string') return null;
+      const idx = val.lastIndexOf('-');
+      if (idx === -1) return { subj: val.trim(), cls: '' };
+      return {
+        subj: val.substring(0, idx).trim(),
+        cls: val.substring(idx + 1).trim()
+      };
+    }
+
+    function getTimeForSlot(day, pIdx, slotVal) {
+      const dk = getDayKey(day);
+      if (day === 'ISNIN' && pIdx === 0) return '07:30-08:00';
+      if (!slotVal) {
+        return TIME_MAP.T45[dk][pIdx];
+      }
+      const parsed = parseSlot(slotVal);
+      const grp = getFormGroupFromClass(parsed.cls);
+      return TIME_MAP[grp][dk][pIdx];
+    }
+
+    function parseTimeRangeToMins(rangeStr) {
+      if (!rangeStr || rangeStr === 'TAMAT' || !rangeStr.includes('-')) return null;
+      const [s, e] = rangeStr.split('-');
+      const [sh, sm] = s.split(':').map(Number);
+      const [eh, em] = e.split(':').map(Number);
+      return [sh * 60 + sm, eh * 60 + em];
+    }
+
+    function rangesOverlap(r1, r2) {
+      if (!r1 || !r2) return false;
+      return r1[0] < r2[1] && r2[0] < r1[1];
+    }
+
+    // Semak pertindihan masa bagi seorang guru pada hari tertentu
+    function getTeacherDayClashes(teacher, day) {
+      const daySched = teacher.schedule[day] || {};
+      const intervals = [];
+      const clashedPeriods = new Set();
+
+      if (day === 'ISNIN') {
+        intervals.push({ pIdx: 0, range: [450, 480], label: 'PERHIMPUNAN' });
+      }
+
+      for (let p = 0; p < 10; p++) {
+        const val = daySched[String(p)];
+        if (val) {
+          const tStr = getTimeForSlot(day, p, val);
+          const rng = parseTimeRangeToMins(tStr);
+          if (rng) intervals.push({ pIdx: p, range: rng, label: val });
+        }
+      }
+
+      for (let i = 0; i < intervals.length; i++) {
+        for (let j = i + 1; j < intervals.length; j++) {
+          if (rangesOverlap(intervals[i].range, intervals[j].range)) {
+            clashedPeriods.add(intervals[i].pIdx);
+            clashedPeriods.add(intervals[j].pIdx);
+          }
+        }
+      }
+      return clashedPeriods;
+    }
+
+    // Semak semua pertindihan masa guru di seluruh sekolah
+    function computeAllClashes() {
+      const list = [];
+      teachers.forEach(t => {
+        DAYS.forEach(d => {
+          const cSet = getTeacherDayClashes(t, d);
+          if (cSet.size > 0) {
+            list.push({ teacher: t.name, day: d, periods: Array.from(cSet).map(p => 'W' + (p + 1)).join(', ') });
+          }
+        });
+      });
+      return list;
+    }
+
+    function getTeacherStats(t) {
+      let blocks = 0;
+      const subjCounts = {};
+      DAYS.forEach(d => {
+        const ds = t.schedule[d] || {};
+        for (let p = 0; p < 10; p++) {
+          const v = ds[String(p)];
+          if (v) {
+            blocks++;
+            const parsed = parseSlot(v);
+            if (parsed && parsed.subj) {
+              subjCounts[parsed.subj] = (subjCounts[parsed.subj] || 0) + 1;
+            }
+          }
+        }
+      });
+      const pdpMins = blocks * 50;
+      const perhMins = 30; // Isnin W1
+      const totalMins = pdpMins + perhMins;
+      return {
+        blocks,
+        pdpMins,
+        pdpHours: pdpMins / 60,
+        perhMins,
+        totalMins,
+        totalHours: totalMins / 60,
+        subjCounts
+      };
+    }
+
+    function getTeacherDayBlocks(t, day) {
+      const ds = t.schedule[day] || {};
+      let c = 0;
+      for (let p = 0; p < 10; p++) {
+        if (ds[String(p)]) c++;
+      }
+      return c;
+    }
+
+    function isExcludedFromRelief(teacher) {
+      return EXCLUDED_RELIEF_ROLES.includes(teacher.role);
+    }
+
+    // =========================================================================
+    // 4. NAVIGASI TAB & TOAST / MODAL
+    // =========================================================================
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tabId);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tabId);
+      });
+      document.querySelectorAll('.mobile-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.mtab === tabId);
+      });
+
+      if (tabId === 'dashboard') renderDashboard();
+      if (tabId === 'individu') renderIndividualView();
+      if (tabId === 'kelas') renderClassView();
+      if (tabId === 'sunting') { renderEditorClashBox(); renderEditorTimetable(); renderManageTeachersTable(); }
+      if (tabId === 'relif') { renderExcludedAdminBadges(); renderAbsentChecklist(); }
+      if (tabId === 'pmk') { if (!currentPMKPlan) generatePMKRotation(); }
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-crimson-600 text-white',
+        info: 'bg-navy-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // 5. TAB 1: DASHBOARD & SEMAKAN SPI/KP2027
+    // =========================================================================
+    function renderDashboard() {
+      const totalTeachers = teachers.length;
+      let activeTeachers = 0;
+      let totalBlocks = 0;
+      const subjectMap = {};
+      const teacherLoadBuckets = { '0 Blok (Pentadbir/Kaunselor)': 0, '1–8 Blok': 0, '9–12 Blok': 0, '13–14 Blok': 0, '15–16+ Blok': 0 };
+
+      teachers.forEach(t => {
+        const st = getTeacherStats(t);
+        if (st.blocks > 0) activeTeachers++;
+        totalBlocks += st.blocks;
+
+        if (st.blocks === 0) teacherLoadBuckets['0 Blok (Pentadbir/Kaunselor)']++;
+        else if (st.blocks <= 8) teacherLoadBuckets['1–8 Blok']++;
+        else if (st.blocks <= 12) teacherLoadBuckets['9–12 Blok']++;
+        else if (st.blocks <= 14) teacherLoadBuckets['13–14 Blok']++;
+        else teacherLoadBuckets['15–16+ Blok']++;
+
+        Object.entries(st.subjCounts).forEach(([code, cnt]) => {
+          if (!subjectMap[code]) subjectMap[code] = { code, teachers: new Set(), blocks: 0 };
+          subjectMap[code].teachers.add(t.id);
+          subjectMap[code].blocks += cnt;
+        });
+      });
+
+      const clashes = computeAllClashes();
+      const avgBlocks = activeTeachers > 0 ? (totalBlocks / activeTeachers) : 0;
+      const avgHours = (avgBlocks * 50) / 60;
+      const totalPdpHours = (totalBlocks * 50) / 60;
+      const weeks = Math.max(32, Math.min(42, parseInt(document.getElementById('spi-weeks-input').value || '39', 10)));
+
+      // KPI Cards
+      const kpis = [
+        { label: 'Jumlah Guru', val: `${totalTeachers} Orang`, sub: `${activeTeachers} Aktif Mengajar`, cls: 'border-l-4 border-navy-800' },
+        { label: 'Pertindihan Masa', val: `${clashes.length} Kes`, sub: clashes.length === 0 ? 'Sifar Pertindihan' : 'Perlu Semakan!', cls: clashes.length === 0 ? 'border-l-4 border-emerald-600 text-emerald-700' : 'border-l-4 border-red-600 text-red-700' },
+        { label: 'Purata Beban Aktif', val: `${avgBlocks.toFixed(1)} Blok`, sub: `${avgHours.toFixed(2)} Jam PdP / Mgg`, cls: 'border-l-4 border-amber-500' },
+        { label: 'Jumlah Masa PdP', val: `${totalPdpHours.toFixed(1)} Jam`, sub: `${totalBlocks} Blok × 50 Minit`, cls: 'border-l-4 border-teal-600' },
+        { label: 'Balik Jumaat', val: '12:00 Tgh', sub: 'Semua Tingkatan 1–5', cls: 'border-l-4 border-blue-600' },
+        { label: 'Status SPI & KP2027', val: weeks >= 39 ? 'PATUH' : 'SEMAK', sub: `Asas ${weeks} Minggu Aktif`, cls: weeks >= 39 ? 'border-l-4 border-emerald-600 text-emerald-700' : 'border-l-4 border-amber-500 text-amber-700' }
+      ];
+
+      document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 ${k.cls}">
+          <div class="text-[11px] font-bold uppercase text-slate-500">${k.label}</div>
+          <div class="text-xl font-extrabold mt-1">${k.val}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${k.sub}</div>
+        </div>
+      `).join('');
+
+      // Semakan Silang SPI & KP2027
+      const spiRows = [
+        { level: 'Ting. 1 (KP2027)', mp: 'Program Pembangunan Karakter (PMK — Relief)', blk: 4.0, dur: 15, min: 32, note: 'Diseragamkan 1A–1D' },
+        { level: 'Ting. 1 (KP2027)', mp: 'Bahasa Melayu (BM)', blk: 4.0, dur: 50, min: 128, note: '' },
+        { level: 'Ting. 1 (KP2027)', mp: 'Bahasa Inggeris (BI) & Matematik (MATH)', blk: 3.0, dur: 50, min: 96, note: 'Peruntukan KP2027' },
+        { level: 'Ting. 1 (KP2027)', mp: 'Sains (+½ SC/GEO)', blk: 3.5, dur: 50, min: 112, note: '' },
+        { level: 'Ting. 1 (KP2027)', mp: 'Geografi (+½ SC/GEO)', blk: 1.5, dur: 50, min: 48, note: '' },
+        { level: 'Ting. 1 (KP2027)', mp: 'Sejarah / TND / PJK / BA', blk: 2.0, dur: 50, min: 64, note: '' },
+        { level: 'Ting. 1 (KP2027)', mp: 'Muzik / Seni Visual (MZ/PSV)', blk: 1.0, dur: 50, min: 32, note: '' },
+        { level: 'Ting. 2–3 (KSSM)', mp: 'BM (4.0) / BI (3.5) / MATH (3.5) / SC (3.5)', blk: 3.5, dur: 50, min: 112, note: 'Termasuk BI/MATH-3 A' },
+        { level: 'Ting. 4–5 (KSSM)', mp: 'FZ / KIM / BIO / MT / PAI (MA)', blk: 3.0, dur: 50, min: 96, note: 'Termasuk BI/MATH-5 C' },
+        { level: 'Ting. 1–3 (MR)', mp: 'Pendidikan Islam (PAI)', blk: 3.0, dur: 50, min: 128, note: 'Amali Solat / Tasmik Berjadual' },
+        { level: 'Ting. 4–5 (MA)', mp: 'Pendidikan Jasmani & Kesihatan (PJK)', blk: 1.0, dur: 50, min: 64, note: 'Slot Kecergasan Berjadual' }
+      ];
+
+      document.getElementById('spi-table-body').innerHTML = spiRows.map(r => {
+        const hrsYr = (r.blk * r.dur * weeks) / 60;
+        const ok = hrsYr >= r.min;
+        const diff = (r.min - hrsYr).toFixed(1);
+        const badge = ok
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">PATUH</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">TINDAKAN (+${diff}j)</span>`;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-semibold text-navy-900">${r.level}</td>
+            <td class="px-4 py-2.5">${r.mp}</td>
+            <td class="px-3 py-2.5 text-center font-semibold">${r.blk.toFixed(1)}</td>
+            <td class="px-3 py-2.5 text-center">${r.dur} min</td>
+            <td class="px-3 py-2.5 text-center font-bold">${hrsYr.toFixed(1)} j</td>
+            <td class="px-3 py-2.5 text-center">${r.min} j</td>
+            <td class="px-4 py-2.5">${badge} <span class="text-slate-500 ml-1">${r.note}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      // Jadual Analisis Mata Pelajaran
+      const sortedSubjs = Object.values(subjectMap).sort((a, b) => b.blocks - a.blocks);
+      let subjHtml = sortedSubjs.map((s, idx) => {
+        const mins = s.blocks * 50;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2 text-center text-slate-500">${idx + 1}</td>
+            <td class="px-4 py-2 font-bold text-navy-800">${s.code}</td>
+            <td class="px-4 py-2">${SUBJECT_NAMES[s.code] || s.code}</td>
+            <td class="px-3 py-2 text-center">${s.teachers.size}</td>
+            <td class="px-3 py-2 text-center font-semibold">${s.blocks}</td>
+            <td class="px-3 py-2 text-center">${mins.toLocaleString()}</td>
+            <td class="px-3 py-2 text-center font-bold text-navy-900">${(mins / 60).toFixed(2)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const perhTotalMins = totalTeachers * 30;
+      const grandMins = (totalBlocks * 50) + perhTotalMins;
+      subjHtml += `
+        <tr class="bg-blue-50 font-semibold text-blue-900">
+          <td class="px-4 py-2 text-center">—</td>
+          <td class="px-4 py-2 font-bold">PERH</td>
+          <td class="px-4 py-2">Perhimpunan Mingguan (Isnin W1: 30 minit × ${totalTeachers} Guru)</td>
+          <td class="px-3 py-2 text-center">${totalTeachers}</td>
+          <td class="px-3 py-2 text-center">${totalTeachers}</td>
+          <td class="px-3 py-2 text-center">${perhTotalMins.toLocaleString()}</td>
+          <td class="px-3 py-2 text-center font-bold">${(perhTotalMins / 60).toFixed(2)}</td>
+        </tr>
+        <tr class="bg-navy-800 text-white font-bold">
+          <td colspan="4" class="px-4 py-2.5 text-right uppercase">Jumlah Besar Keseluruhan (PdP + Perhimpunan)</td>
+          <td class="px-3 py-2.5 text-center">${totalBlocks + totalTeachers}</td>
+          <td class="px-3 py-2.5 text-center">${grandMins.toLocaleString()}</td>
+          <td class="px-3 py-2.5 text-center">${(grandMins / 60).toFixed(2)}</td>
+        </tr>
+      `;
+      document.getElementById('subject-analysis-body').innerHTML = subjHtml;
+
+      // Carta Chart.js
+      renderCharts(sortedSubjs.slice(0, 12), teacherLoadBuckets);
+    }
+
+    function renderCharts(topSubjs, loadBuckets) {
+      const ctx1 = document.getElementById('chart-subjects');
+      if (chartSubjectsInstance) chartSubjectsInstance.destroy();
+      chartSubjectsInstance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: topSubjs.map(s => s.code),
+          datasets: [{
+            label: 'Jam / Minggu',
+            data: topSubjs.map(s => Number(((s.blocks * 50) / 60).toFixed(2))),
+            backgroundColor: '#1E3A5F',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const ctx2 = document.getElementById('chart-teachers');
+      if (chartTeachersInstance) chartTeachersInstance.destroy();
+      chartTeachersInstance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(loadBuckets),
+          datasets: [{
+            data: Object.values(loadBuckets),
+            backgroundColor: ['#94a3b8', '#38bdf8', '#0d9488', '#1E3A5F', '#D97706']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. TAB 2: JADUAL INDIVIDU GURU (MASA DALAM SETIAP PETAK)
+    // =========================================================================
+    function populateTeacherDropdowns() {
+      const indSel = document.getElementById('ind-teacher-select');
+      const edSel = document.getElementById('editor-teacher-select');
+      const prevInd = indSel.value;
+      const prevEd = edSel.value;
+
+      const opts = teachers.map((t, idx) => `<option value="${t.id}">${idx + 1}. ${t.name} (${t.role})</option>`).join('');
+      indSel.innerHTML = opts;
+      edSel.innerHTML = opts;
+
+      if (prevInd && teachers.some(t => t.id === prevInd)) indSel.value = prevInd;
+      if (prevEd && teachers.some(t => t.id === prevEd)) edSel.value = prevEd;
+    }
+
+    function filterTeacherDropdown() {
+      const q = (document.getElementById('ind-search-input').value || '').toLowerCase().trim();
+      const indSel = document.getElementById('ind-teacher-select');
+      const filtered = teachers.filter(t => t.name.toLowerCase().includes(q) || t.role.toLowerCase().includes(q));
+      indSel.innerHTML = filtered.map((t, idx) => `<option value="${t.id}">${t.name} (${t.role})</option>`).join('');
+      renderIndividualView();
+    }
+
+    function buildTeacherTimetableHTML(t, forPrint = false) {
+      const st = getTeacherStats(t);
+      const subjSummary = Object.entries(st.subjCounts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ') || 'Tiada PdP (Pentadbir / Kaunselor)';
+
+      const weeks = parseInt(document.getElementById('spi-weeks-input')?.value || '39', 10);
+      const yrHours = (st.pdpHours * weeks).toFixed(1);
+
+      let rowsHtml = '';
+      DAYS.forEach(day => {
+        const dk = getDayKey(day);
+        const daySched = t.schedule[day] || {};
+        const clashes = getTeacherDayClashes(t, day);
+
+        let cellsHtml = `<td class="font-bold bg-slate-100 text-navy-900 px-2 py-2 text-[11px]">${day}</td>`;
+        for (let p = 0; p < 10; p++) {
+          const val = daySched[String(p)];
+          const isClash = clashes.has(p);
+
+          if (day === 'ISNIN' && p === 0) {
+            cellsHtml += `
+              <td class="cell-perh p-1.5 ${isClash ? 'cell-clash' : ''}">
+                <div class="font-extrabold text-[10px]">PERHIMPUNAN</div>
+                <div class="text-[9px] opacity-80">07:30-08:00</div>
+              </td>`;
+          } else if (val) {
+            const parsed = parseSlot(val);
+            const isT1 = parsed.cls.startsWith('1') && day !== 'ISNIN';
+            const tStr = getTimeForSlot(day, p, val);
+            const clsStyle = isT1 ? 'cell-t1' : 'cell-std';
+            cellsHtml += `
+              <td class="${clsStyle} p-1.5 ${isClash ? 'cell-clash' : ''}">
+                <div class="font-extrabold text-[11px]">${val}</div>
+                <div class="text-[9px] font-medium opacity-90">${tStr}</div>
+              </td>`;
+          } else {
+            const stdTime = TIME_MAP.T45[dk][p];
+            if (stdTime === 'TAMAT') {
+              cellsHtml += `<td class="cell-tamat p-1.5"><div class="font-bold text-[10px]">TAMAT</div></td>`;
+            } else {
+              cellsHtml += `
+                <td class="cell-empty p-1.5">
+                  <div class="font-bold text-[11px]">-</div>
+                  <div class="text-[9px] text-slate-400">${stdTime}</div>
+                </td>`;
+            }
+          }
+        }
+        rowsHtml += `<tr>${cellsHtml}</tr>`;
+      });
+
+      const headerRowStd = TIME_MAP.T45.SELKHA.map(x => `<th class="bg-slate-50 text-slate-600 font-medium text-[9px] py-1">${x}</th>`).join('');
+      const headerRowT1 = TIME_MAP.T1.SELKHA.map(x => `<th class="bg-emerald-50 text-emerald-800 font-medium text-[9px] py-1">${x}</th>`).join('');
+
+      return `
+        <div class="${forPrint ? 'print-card border border-slate-300 rounded-lg p-3' : 'space-y-4'}">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-navy-800 text-white px-4 py-2.5 rounded-xl">
+            <div>
+              <div class="font-extrabold text-sm">${t.name}</div>
+              <div class="text-[11px] text-amber-300 font-semibold">${t.role} &bull; SM Sains Alam Shah (ASiS)</div>
+            </div>
+            <div class="text-right text-[11px]">
+              <div class="font-bold">PdP: ${st.blocks} Blok (${st.pdpHours.toFixed(2)} Jam/Mgg)</div>
+              <div class="text-slate-300">Jumlah (+Perhimpunan): ${st.totalHours.toFixed(2)} Jam/Mgg</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="tt-table rounded-lg overflow-hidden">
+              <thead>
+                <tr class="bg-navy-900 text-white text-[11px]">
+                  <th class="py-2 px-2 w-20">HARI / SLOT</th>
+                  ${Array.from({length: 10}, (_, i) => `<th class="py-2">W${i+1}</th>`).join('')}
+                </tr>
+                <tr>
+                  <th class="bg-slate-100 text-slate-700 text-[9px] py-1 font-bold">STD (T2–5)</th>
+                  ${headerRowStd}
+                </tr>
+                <tr>
+                  <th class="bg-emerald-100 text-emerald-900 text-[9px] py-1 font-bold">TING. 1 (S–J)</th>
+                  ${headerRowT1}
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div><span class="font-bold text-navy-900">Pecahan MP:</span> ${subjSummary}</div>
+            <div><span class="font-bold text-navy-900">Anggaran Setahun (${weeks} mgg):</span> ${yrHours} Jam PdP</div>
+            <div class="sm:text-right"><span class="font-bold text-navy-900">Tandatangan Guru:</span> ______________________</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderIndividualView() {
+      const sel = document.getElementById('ind-teacher-select');
+      const t = teachers.find(x => x.id === sel.value) || teachers[0];
+      const container = document.getElementById('ind-timetable-card');
+      if (!t) {
+        container.innerHTML = '<p class="text-sm text-slate-500">Tiada guru ditemui.</p>';
+        return;
+      }
+      container.innerHTML = buildTeacherTimetableHTML(t, false);
+    }
+
+    // =========================================================================
+    // 7. TAB 3: JADUAL WAKTU KELAS (20 KELAS — SIFAR RUANG KOSONG)
+    // =========================================================================
+    function populateClassDropdowns() {
+      const opts = ALL_CLASSES.map(c => `<option value="${c}">Tingkatan ${c}</option>`).join('');
+      document.getElementById('cls-select').innerHTML = opts;
+      document.getElementById('cell-cls-select').innerHTML = '<option value="">-- Pilih Kelas --</option>' + opts;
+    }
+
+    function getClassScheduleMatrix(clsName) {
+      const matrix = {};
+      const subjectTeachers = {};
+      DAYS.forEach(d => { matrix[d] = Array(10).fill(null); });
+
+      teachers.forEach(t => {
+        DAYS.forEach(d => {
+          const ds = t.schedule[d] || {};
+          for (let p = 0; p < 10; p++) {
+            const val = ds[String(p)];
+            if (val) {
+              const parsed = parseSlot(val);
+              if (parsed && parsed.cls === clsName) {
+                if (!matrix[d][p]) matrix[d][p] = [];
+                matrix[d][p].push({ subj: parsed.subj, teacher: t.name });
+                if (!subjectTeachers[parsed.subj]) subjectTeachers[parsed.subj] = new Set();
+                subjectTeachers[parsed.subj].add(t.name);
+              }
+            }
+          }
+        });
+      });
+
+      return { matrix, subjectTeachers };
+    }
+
+    function buildClassTimetableHTML(clsName, forPrint = false) {
+      const grp = getFormGroupFromClass(clsName);
+      const isT1 = grp === 'T1';
+      const { matrix, subjectTeachers } = getClassScheduleMatrix(clsName);
+
+      let pdpCount = 0;
+      let rowsHtml = '';
+
+      DAYS.forEach(day => {
+        const dk = getDayKey(day);
+        let cellsHtml = `<td class="font-bold bg-slate-100 text-navy-900 px-2 py-2 text-[11px]">${day}</td>`;
+
+        for (let p = 0; p < 10; p++) {
+          const tStr = TIME_MAP[grp][dk][p];
+          const entries = matrix[day][p];
+
+          if (day === 'ISNIN' && p === 0) {
+            cellsHtml += `
+              <td class="cell-perh p-1.5">
+                <div class="font-extrabold text-[10px]">PERHIMPUNAN</div>
+                <div class="text-[9px]">07:30-08:00</div>
+              </td>`;
+          } else if (isT1 && day !== 'ISNIN' && p === 0) {
+            cellsHtml += `
+              <td class="cell-pmk p-1.5">
+                <div class="font-extrabold text-[10px]">PMK (15m)</div>
+                <div class="text-[9px]">Guru Relief</div>
+                <div class="text-[9px] opacity-80">07:30-07:45</div>
+              </td>`;
+          } else if (tStr === 'TAMAT') {
+            cellsHtml += `<td class="cell-tamat p-1.5"><div class="font-bold text-[10px]">TAMAT</div></td>`;
+          } else if (entries && entries.length > 0) {
+            pdpCount++;
+            const subj = entries[0].subj;
+            const shortNames = entries.map(e => e.teacher.split(' ').slice(0, 2).join(' ')).join(' / ');
+            cellsHtml += `
+              <td class="${isT1 && day !== 'ISNIN' ? 'cell-t1' : 'cell-std'} p-1.5">
+                <div class="font-extrabold text-[11px]">${subj}</div>
+                <div class="text-[8.5px] leading-tight truncate max-w-[95px] mx-auto" title="${entries.map(e=>e.teacher).join(', ')}">${shortNames}</div>
+                <div class="text-[8.5px] opacity-80 mt-0.5">${tStr}</div>
+              </td>`;
+          } else {
+            // Kenal pasti petak Rehat Bergilir / Zohor / Tamat supaya SIFAR ruang kosong tanpa penjelasan
+            const isRehat =
+              (grp === 'T1' && day === 'ISNIN' && p === 2) ||
+              (grp === 'T1' && day !== 'ISNIN' && p === 3) ||
+              (grp === 'T23' && p === 2) ||
+              (grp === 'T45' && p === 3);
+            const isZohor = (grp === 'T45' && (day === 'ISNIN' || day === 'KHAMIS') && p === 7);
+
+            if (isRehat) {
+              cellsHtml += `
+                <td class="cell-rehat p-1.5">
+                  <div class="font-extrabold text-[10px]">REHAT</div>
+                  <div class="text-[9px]">${tStr}</div>
+                </td>`;
+            } else if (isZohor) {
+              cellsHtml += `
+                <td class="cell-rehat p-1.5">
+                  <div class="font-extrabold text-[10px]">REHAT / ZOHOR</div>
+                  <div class="text-[9px]">${tStr}</div>
+                </td>`;
+            } else {
+              cellsHtml += `<td class="cell-tamat p-1.5"><div class="font-bold text-[10px]">TAMAT</div></td>`;
+            }
+          }
+        }
+        rowsHtml += `<tr>${cellsHtml}</tr>`;
+      });
+
+      const teacherListHtml = Object.entries(subjectTeachers)
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([subj, set]) => `<span class="inline-block bg-slate-100 border border-slate-200 rounded-md px-2 py-1 text-[10px]"><strong>${subj}:</strong> ${Array.from(set).join(' & ')}</span>`)
+        .join(' ');
+
+      const headerTimes = TIME_MAP[grp].SELKHA.map(x => `<th class="bg-slate-50 text-slate-600 font-medium text-[9px] py-1">${x}</th>`).join('');
+
+      return `
+        <div class="${forPrint ? 'print-page' : 'space-y-4'}">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-navy-800 text-white px-4 py-3 rounded-xl">
+            <div>
+              <div class="font-extrabold text-base">JADUAL WAKTU KELAS: TINGKATAN ${clsName}</div>
+              <div class="text-xs text-amber-300 font-semibold">${isT1 ? 'Kurikulum Persekolahan 2027 (KP2027) — PMK 07:30-07:45' : 'Kurikulum Standard Sekolah Menengah (KSSM — SPI Bil. 9/2016)'}</div>
+            </div>
+            <div class="text-right text-xs">
+              <div class="font-bold">PdP: ${pdpCount} Blok (${((pdpCount * 50)/60).toFixed(2)} Jam/Mgg)</div>
+              <div class="text-slate-300">Jumaat Tamat: 12:00 Tgh Hari</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto mt-3">
+            <table class="tt-table rounded-lg overflow-hidden">
+              <thead>
+                <tr class="bg-navy-900 text-white text-[11px]">
+                  <th class="py-2 px-2 w-20">HARI / SLOT</th>
+                  ${Array.from({length: 10}, (_, i) => `<th class="py-2">W${i+1}</th>`).join('')}
+                </tr>
+                <tr>
+                  <th class="bg-slate-100 text-slate-700 text-[9px] py-1 font-bold">MASA (S–K)</th>
+                  ${headerTimes}
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+
+          <div class="mt-3 space-y-2">
+            <div class="text-xs font-bold text-navy-900">Senarai Guru Mata Pelajaran Kelas ${clsName}:</div>
+            <div class="flex flex-wrap gap-1.5">${teacherListHtml}</div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-200 grid grid-cols-2 gap-4 text-xs text-slate-600">
+            <div>Disemak oleh: ___________________________<br/><strong>Guru Penolong Kanan Pentadbiran (GPK1)</strong></div>
+            <div class="text-right">Disahkan oleh: ___________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClassView() {
+      const clsName = document.getElementById('cls-select').value || '1 A';
+      document.getElementById('cls-timetable-card').innerHTML = buildClassTimetableHTML(clsName, false);
+    }
+
+    // =========================================================================
+    // 8. TAB 4: SUNTINGAN GURU, PETAK & JANA SEMULA
+    // =========================================================================
+    function renderEditorClashBox() {
+      const clashes = computeAllClashes();
+      const box = document.getElementById('editor-clash-box');
+      if (clashes.length === 0) {
+        box.innerHTML = `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+            <span>✅</span> <span>Semakan Automatik: <strong>0 Kes Pertindihan Masa Guru</strong> dikesan di seluruh sekolah.</span>
+          </div>`;
+      } else {
+        box.innerHTML = `
+          <div class="bg-red-50 border border-red-300 rounded-xl px-4 py-3 text-xs text-red-800 space-y-1">
+            <div class="font-bold">⚠️ Amaran: ${clashes.length} Kes Pertindihan Masa Dikesan!</div>
+            <ul class="list-disc pl-5">
+              ${clashes.map(c => `<li><strong>${c.teacher}</strong> — ${c.day} (${c.periods})</li>`).join('')}
+            </ul>
+          </div>`;
+      }
+    }
+
+    function addNewTeacher() {
+      const nameInput = document.getElementById('new-teacher-name');
+      const roleSelect = document.getElementById('new-teacher-role');
+      const name = (nameInput.value || '').trim().toUpperCase();
+      if (!name) {
+        showToast('Sila masukkan nama penuh guru.', 'error');
+        return;
+      }
+      if (teachers.some(t => t.name === name)) {
+        showToast('Nama guru ini sudah wujud dalam sistem.', 'error');
+        return;
+      }
+      const nextBil = teachers.reduce((m, t) => Math.max(m, t.bil || 0), 0) + 1;
+      teachers.push({
+        id: 'G' + Date.now(),
+        bil: nextBil,
+        name,
+        role: roleSelect.value,
+        schedule: {}
+      });
+      nameInput.value = '';
+      saveState();
+      refreshAllUI();
+      showToast(`Guru "${name}" berjaya ditambah!`, 'success');
+    }
+
+    function updateTeacherRole(id, newRole) {
+      const t = teachers.find(x => x.id === id);
+      if (!t) return;
+      t.role = newRole;
+      saveState();
+      renderManageTeachersTable();
+      renderExcludedAdminBadges();
+      showToast(`Jawatan ${t.name} dikemas kini kepada ${newRole}.`, 'success');
+    }
+
+    function openEditTeacherModal(id) {
+      const t = teachers.find(x => x.id === id);
+      if (!t) return;
+      editingTeacherId = id;
+      document.getElementById('edit-teacher-name-input').value = t.name;
+      document.getElementById('edit-teacher-role-select').value = t.role;
+      document.getElementById('edit-teacher-error').classList.add('hidden');
+      document.getElementById('edit-teacher-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('edit-teacher-name-input').focus(), 50);
+    }
+
+    function openEditCurrentIndividualTeacher() {
+      const sel = document.getElementById('ind-teacher-select');
+      if (sel && sel.value) {
+        openEditTeacherModal(sel.value);
+      }
+    }
+
+    function closeEditTeacherModal() {
+      document.getElementById('edit-teacher-modal').classList.add('hidden');
+      editingTeacherId = null;
+    }
+
+    function saveEditedTeacher() {
+      if (!editingTeacherId) return;
+      const t = teachers.find(x => x.id === editingTeacherId);
+      if (!t) return;
+
+      const nameInput = document.getElementById('edit-teacher-name-input');
+      const roleSelect = document.getElementById('edit-teacher-role-select');
+      const errBox = document.getElementById('edit-teacher-error');
+
+      const newName = (nameInput.value || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      const newRole = roleSelect.value;
+
+      if (!newName) {
+        errBox.textContent = 'Nama guru tidak boleh dikosongkan.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const duplicate = teachers.some(x => x.id !== editingTeacherId && x.name === newName);
+      if (duplicate) {
+        errBox.textContent = 'Nama guru ini sudah wujud dalam sistem. Sila gunakan nama yang berbeza.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      t.name = newName;
+      t.role = newRole;
+
+      // Kemas kini juga nama dalam pelan relif semasa jika sedang aktif
+      if (currentReliefPlan && currentReliefPlan.length > 0) {
+        currentReliefPlan.forEach(r => {
+          if (r.absentId === t.id) r.absentName = newName;
+          if (r.assignedId === t.id) r.assignedName = newName;
+          if (r.candidates) {
+            r.candidates.forEach(c => { if (c.id === t.id) c.name = newName; });
+          }
+        });
+        if (currentReliefMeta) {
+          currentReliefMeta.absentNames = teachers.filter(x => selectedAbsentIds.has(x.id)).map(x => x.name);
+        }
+        renderReliefResults();
+      }
+
+      saveState();
+      closeEditTeacherModal();
+      refreshAllUI();
+      showToast(`Nama guru berjaya dikemas kini kepada ${newName} dan semua jadual telah dijana semula.`, 'success');
+    }
+
+    function deleteTeacher(id) {
+      const t = teachers.find(x => x.id === id);
+      if (!t) return;
+      openConfirmModal(
+        'Padam Rekod Guru',
+        `Adakah anda pasti mahu memadam rekod "${t.name}" daripada jadual induk?`,
+        () => {
+          teachers = teachers.filter(x => x.id !== id);
+          saveState();
+          refreshAllUI();
+          showToast(`Rekod ${t.name} telah dipadam.`, 'info');
+        }
+      );
+    }
+
+    function renderManageTeachersTable() {
+      const q = (document.getElementById('manage-teacher-filter').value || '').toLowerCase().trim();
+      const roles = ['Guru Akademik', 'Kaunselor', 'GKMP', 'GPK Kokurikulum', 'GPK HEM', 'GPK Pentadbiran (GPK1)', 'Pengetua'];
+      const filtered = teachers.filter(t => t.name.toLowerCase().includes(q) || t.role.toLowerCase().includes(q));
+
+      document.getElementById('manage-teachers-body').innerHTML = filtered.map((t, idx) => {
+        const st = getTeacherStats(t);
+        const excluded = isExcludedFromRelief(t);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 text-center text-slate-500">${idx + 1}</td>
+            <td class="px-3 py-2 font-bold text-navy-900">${t.name}</td>
+            <td class="px-3 py-2">
+              <select onchange="updateTeacherRole('${t.id}', this.value)"
+                class="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none">
+                ${roles.map(r => `<option value="${r}" ${t.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </td>
+            <td class="px-3 py-2 text-center font-semibold">${st.blocks}</td>
+            <td class="px-3 py-2 text-center">
+              ${excluded
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">Dikecualikan</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Layak Relif</span>'}
+            </td>
+            <td class="px-3 py-2 text-center">
+              <div class="flex items-center justify-center gap-1.5">
+                <button onclick="openEditTeacherModal('${t.id}')" class="px-2.5 py-1 rounded-md bg-navy-50 text-navy-800 hover:bg-navy-100 font-semibold text-[11px]">✏️ Edit</button>
+                <button onclick="deleteTeacher('${t.id}')" class="px-2.5 py-1 rounded-md bg-red-50 text-red-700 hover:bg-red-100 font-semibold text-[11px]">Padam</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderEditorTimetable() {
+      const sel = document.getElementById('editor-teacher-select');
+      const t = teachers.find(x => x.id === sel.value) || teachers[0];
+      if (!t) return;
+
+      let html = `<table class="tt-table text-xs">
+        <thead>
+          <tr class="bg-navy-800 text-white text-[10px]">
+            <th class="py-2 px-2">HARI</th>
+            ${Array.from({length: 10}, (_, i) => `<th class="py-2">W${i+1}</th>`).join('')}
+          </tr>
+        </thead><tbody>`;
+
+      DAYS.forEach(day => {
+        const ds = t.schedule[day] || {};
+        const clashes = getTeacherDayClashes(t, day);
+        html += `<tr><td class="font-bold bg-slate-100 py-2 px-2 text-[10px]">${day}</td>`;
+        for (let p = 0; p < 10; p++) {
+          const val = ds[String(p)];
+          const isPerh = (day === 'ISNIN' && p === 0);
+          const isClash = clashes.has(p);
+          if (isPerh) {
+            html += `<td class="cell-perh p-1.5 text-[9px] font-bold">PERHIMPUNAN</td>`;
+          } else {
+            html += `
+              <td onclick="openCellModal('${t.id}','${day}',${p})"
+                class="cursor-pointer hover:ring-2 hover:ring-amber-500 p-1.5 transition ${val ? 'cell-std font-bold' : 'cell-empty'} ${isClash ? 'cell-clash' : ''}">
+                <div class="text-[10px]">${val || '+'}</div>
+              </td>`;
+          }
+        }
+        html += `</tr>`;
+      });
+      html += `</tbody></table>`;
+      document.getElementById('editor-timetable-grid').innerHTML = html;
+    }
+
+    function openCellModal(teacherId, day, pIdx) {
+      const t = teachers.find(x => x.id === teacherId);
+      if (!t) return;
+      editingCellCtx = { teacherId, day, pIdx };
+      const curVal = (t.schedule[day] || {})[String(pIdx)] || '';
+      const parsed = parseSlot(curVal);
+
+      document.getElementById('cell-modal-title').textContent = `Sunting ${day} — Waktu W${pIdx + 1}`;
+      document.getElementById('cell-modal-sub').textContent = t.name;
+      document.getElementById('cell-subj-input').value = parsed ? parsed.subj : '';
+      document.getElementById('cell-cls-select').value = parsed ? parsed.cls : '';
+      document.getElementById('cell-modal-warning').classList.add('hidden');
+      document.getElementById('cell-modal').classList.remove('hidden');
+    }
+
+    function closeCellModal() {
+      document.getElementById('cell-modal').classList.add('hidden');
+      editingCellCtx = null;
+    }
+
+    function saveCellSlot() {
+      if (!editingCellCtx) return;
+      const { teacherId, day, pIdx } = editingCellCtx;
+      const subj = (document.getElementById('cell-subj-input').value || '').trim().toUpperCase();
+      const cls = document.getElementById('cell-cls-select').value;
+      if (!subj || !cls) {
+        const w = document.getElementById('cell-modal-warning');
+        w.textContent = 'Sila masukkan Kod Mata Pelajaran dan pilih Kelas.';
+        w.classList.remove('hidden');
+        return;
+      }
+      const t = teachers.find(x => x.id === teacherId);
+      if (!t.schedule[day]) t.schedule[day] = {};
+      t.schedule[day][String(pIdx)] = `${subj}-${cls}`;
+      saveState();
+      closeCellModal();
+      renderEditorTimetable();
+      renderEditorClashBox();
+      showToast(`Petak ${day} W${pIdx + 1} dikemas kini (${subj}-${cls}).`, 'success');
+    }
+
+    function clearCellSlot() {
+      if (!editingCellCtx) return;
+      const { teacherId, day, pIdx } = editingCellCtx;
+      const t = teachers.find(x => x.id === teacherId);
+      if (t && t.schedule[day]) {
+        delete t.schedule[day][String(pIdx)];
+      }
+      saveState();
+      closeCellModal();
+      renderEditorTimetable();
+      renderEditorClashBox();
+      showToast(`Petak ${day} W${pIdx + 1} dikosongkan.`, 'info');
+    }
+
+    function regenerateAll() {
+      saveState();
+      refreshAllUI();
+      showToast('Semua Jadual Individu, 20 Jadual Kelas & Analisis SPI berjaya dijana semula!', 'success');
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(teachers, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Data_Jadual_ASiS_2027.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Fail sandaran JSON berjaya dimuat turun.', 'success');
+    }
+
+    function importDataJSON(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Format tidak sah');
+          teachers = parsed;
+          saveState();
+          refreshAllUI();
+          showToast('Data JSON berjaya diimport dan dijana semula!', 'success');
+        } catch (err) {
+          showToast('Gagal mengimport fail JSON. Pastikan format sah.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmResetData() {
+      openConfirmModal(
+        'Set Semula Data Asal 2027',
+        'Semua suntingan akan dipadam dan data akan dikembalikan kepada Jadual Induk 2027 asal. Teruskan?',
+        () => {
+          teachers = buildInitialTeachers();
+          saveState();
+          refreshAllUI();
+          showToast('Data asal Jadual Induk 2027 telah dipulihkan.', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. TAB 5: SISTEM JANAAN RELIF AUTOMATIK (KECUALI PENTADBIR & GKMP)
+    // =========================================================================
+    const selectedAbsentIds = new Set();
+
+    function syncReliefDayFromDate() {
+      const val = document.getElementById('relief-date-input').value;
+      if (!val) return;
+      const d = new Date(val + 'T00:00:00');
+      const map = { 1: 'ISNIN', 2: 'SELASA', 3: 'RABU', 4: 'KHAMIS', 5: 'JUMAAT' };
+      if (map[d.getDay()]) {
+        document.getElementById('relief-day-select').value = map[d.getDay()];
+      }
+    }
+
+    function renderExcludedAdminBadges() {
+      const excluded = teachers.filter(isExcludedFromRelief);
+      document.getElementById('excluded-admins-badges').innerHTML = excluded.map(t =>
+        `<span class="px-2 py-0.5 rounded-md bg-amber-200/70 text-amber-950 font-semibold text-[10px]">${t.name} (${t.role})</span>`
+      ).join('');
+    }
+
+    function toggleAbsentTeacher(id) {
+      if (selectedAbsentIds.has(id)) selectedAbsentIds.delete(id);
+      else selectedAbsentIds.add(id);
+      renderAbsentChecklist();
+    }
+
+    function clearAbsentSelection() {
+      selectedAbsentIds.clear();
+      renderAbsentChecklist();
+    }
+
+    function renderAbsentChecklist() {
+      const q = (document.getElementById('relief-absent-search').value || '').toLowerCase().trim();
+      const filtered = teachers.filter(t => t.name.toLowerCase().includes(q));
+      document.getElementById('relief-absent-list').innerHTML = filtered.map(t => {
+        const checked = selectedAbsentIds.has(t.id);
+        return `
+          <label class="flex items-center gap-2.5 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50 ${checked ? 'bg-navy-50 font-bold text-navy-900' : ''}">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleAbsentTeacher('${t.id}')" class="rounded text-navy-800" />
+            <span class="flex-1 truncate">${t.name}</span>
+            <span class="text-[10px] text-slate-400">${t.role === 'Guru Akademik' ? '' : t.role}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function isTeacherFreeDuringRange(teacher, day, targetRange, extraBookedRanges) {
+      if (!targetRange) return false;
+      const daySched = teacher.schedule[day] || {};
+
+      if (day === 'ISNIN' && rangesOverlap(targetRange, [450, 480])) return false;
+
+      for (let p = 0; p < 10; p++) {
+        const val = daySched[String(p)];
+        if (val) {
+          const rng = parseTimeRangeToMins(getTimeForSlot(day, p, val));
+          if (rangesOverlap(targetRange, rng)) return false;
+        }
+      }
+
+      if (extraBookedRanges) {
+        for (const br of extraBookedRanges) {
+          if (rangesOverlap(targetRange, br)) return false;
+        }
+      }
+      return true;
+    }
+
+    function generateReliefPlan() {
+      if (selectedAbsentIds.size === 0) {
+        showToast('Sila pilih sekurang-kurangnya seorang guru tidak hadir.', 'error');
+        return;
+      }
+      const day = document.getElementById('relief-day-select').value;
+      const dateVal = document.getElementById('relief-date-input').value || new Date().toISOString().slice(0, 10);
+      const reason = document.getElementById('relief-reason-select').value;
+
+      // Kumpul semua slot PdP guru tidak hadir pada hari tersebut
+      const slotsToCover = [];
+      teachers.filter(t => selectedAbsentIds.has(t.id)).forEach(t => {
+        const ds = t.schedule[day] || {};
+        for (let p = 0; p < 10; p++) {
+          const val = ds[String(p)];
+          if (val) {
+            const timeStr = getTimeForSlot(day, p, val);
+            slotsToCover.push({
+              absentId: t.id,
+              absentName: t.name,
+              day,
+              pIdx: p,
+              slotVal: val,
+              timeStr,
+              range: parseTimeRangeToMins(timeStr)
+            });
+          }
+        }
+      });
+
+      slotsToCover.sort((a, b) => a.pIdx - b.pIdx);
+
+      // Calon layak: BUKAN tidak hadir & BUKAN Pentadbir/GKMP
+      const eligiblePool = teachers.filter(t => !selectedAbsentIds.has(t.id) && !isExcludedFromRelief(t));
+      const bookedRangesByTeacher = {};
+      const reliefCountToday = {};
+
+      currentReliefPlan = slotsToCover.map(slot => {
+        // Cari semua calon yang bebas pada julat masa tepat tersebut
+        const candidates = eligiblePool
+          .filter(cand => isTeacherFreeDuringRange(cand, day, slot.range, bookedRangesByTeacher[cand.id]))
+          .map(cand => ({
+            id: cand.id,
+            name: cand.name,
+            dayBlocks: getTeacherDayBlocks(cand, day),
+            reliefToday: reliefCountToday[cand.id] || 0,
+            weekBlocks: getTeacherStats(cand).blocks
+          }))
+          .sort((a, b) =>
+            (a.dayBlocks - b.dayBlocks) ||
+            (a.reliefToday - b.reliefToday) ||
+            (a.weekBlocks - b.weekBlocks) ||
+            a.name.localeCompare(b.name)
+          );
+
+        const chosen = candidates[0] || null;
+        if (chosen) {
+          if (!bookedRangesByTeacher[chosen.id]) bookedRangesByTeacher[chosen.id] = [];
+          bookedRangesByTeacher[chosen.id].push(slot.range);
+          reliefCountToday[chosen.id] = (reliefCountToday[chosen.id] || 0) + 1;
+        }
+
+        return {
+          ...slot,
+          assignedId: chosen ? chosen.id : '',
+          assignedName: chosen ? chosen.name : 'TIADA CALON BEBAS',
+          candidates
+        };
+      });
+
+      currentReliefMeta = {
+        date: dateVal,
+        day,
+        reason,
+        absentNames: teachers.filter(t => selectedAbsentIds.has(t.id)).map(t => t.name)
+      };
+
+      renderReliefResults();
+      showToast(`Janaan relif selesai (${currentReliefPlan.length} slot PdP dipadankan).`, 'success');
+    }
+
+    function updateManualRelief(idx, newTeacherId) {
+      const row = currentReliefPlan[idx];
+      if (!row) return;
+      const t = teachers.find(x => x.id === newTeacherId);
+      row.assignedId = newTeacherId;
+      row.assignedName = t ? t.name : 'TIADA CALON';
+      showToast(`Guru relif bagi ${row.slotVal} ditukar kepada ${row.assignedName}.`, 'info');
+    }
+
+    function renderReliefResults() {
+      const container = document.getElementById('relief-results-container');
+      if (!currentReliefPlan || currentReliefPlan.length === 0) {
+        container.innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-600">
+          Tiada waktu PdP bagi guru yang dipilih pada hari <strong>${currentReliefMeta?.day || ''}</strong>.
+        </div>`;
+        return;
+      }
+
+      const rowsHtml = currentReliefPlan.map((r, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 text-center font-bold text-navy-900">W${r.pIdx + 1}<div class="text-[10px] font-normal text-slate-500">${r.timeStr}</div></td>
+          <td class="px-3 py-2.5 font-semibold text-slate-800">${r.absentName}</td>
+          <td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-900 font-bold">${r.slotVal}</span></td>
+          <td class="px-3 py-2.5">
+            <select onchange="updateManualRelief(${idx}, this.value)"
+              class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white focus:ring-2 focus:ring-navy-800">
+              ${r.candidates.length === 0 ? '<option value="">Tiada Calon Bebas</option>' :
+                r.candidates.map(c => `<option value="${c.id}" ${c.id === r.assignedId ? 'selected' : ''}>${c.name} (${c.dayBlocks} blok hari ini)</option>`).join('')}
+            </select>
+          </td>
+        </tr>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="bg-navy-50 rounded-xl p-3 text-xs text-navy-900 flex flex-wrap justify-between gap-2">
+          <div><strong>Tarikh:</strong> ${currentReliefMeta.date} (${currentReliefMeta.day}) &bull; <strong>Sebab:</strong> ${currentReliefMeta.reason}</div>
+          <div><strong>Jumlah Slot Relif:</strong> ${currentReliefPlan.length} Blok</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-navy-800 text-white uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-center">Waktu & Masa</th>
+                <th class="px-3 py-2.5">Guru Tidak Hadir</th>
+                <th class="px-3 py-2.5 text-center">MP & Kelas</th>
+                <th class="px-3 py-2.5">Guru Relif Dicadangkan (Beban Paling Sedikit)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. TAB 6: RELIF BERGILIR PMK (TINGKATAN 1 — SEMUA GURU >= 1 KALI)
+    // =========================================================================
+    function generatePMKRotation() {
+      const weeks = parseInt(document.getElementById('pmk-weeks-select').value || '4', 10);
+      const includeAdmins = document.getElementById('pmk-include-admins').checked;
+      const pool = includeAdmins ? [...teachers] : teachers.filter(t => !isExcludedFromRelief(t));
+      const t1Classes = ['1 A', '1 B', '1 C', '1 D'];
+
+      // Kiraan giliran setiap guru
+      const counts = {};
+      pool.forEach(t => { counts[t.id] = 0; });
+
+      const roster = []; // Array of weeks -> { weekNo, days: { SELASA: [{cls, teacher}], ... } }
+
+      for (let w = 1; w <= weeks; w++) {
+        const weekObj = { weekNo: w, days: {} };
+        PMK_DAYS.forEach(day => {
+          const usedToday = new Set();
+          weekObj.days[day] = [];
+
+          t1Classes.forEach(cls => {
+            // Pilih guru yang TIADA kelas pada W1 (pIdx=0) hari tersebut dan belum bertugas hari ini
+            const candidates = pool
+              .filter(t => !usedToday.has(t.id) && !(t.schedule[day] && t.schedule[day]['0']))
+              .sort((a, b) => (counts[a.id] - counts[b.id]) || a.name.localeCompare(b.name));
+
+            const chosen = candidates[0] || pool.find(t => !usedToday.has(t.id));
+            if (chosen) {
+              usedToday.add(chosen.id);
+              counts[chosen.id] = (counts[chosen.id] || 0) + 1;
+              weekObj.days[day].push({ cls, teacherId: chosen.id, teacherName: chosen.name });
+            }
+          });
+        });
+        roster.push(weekObj);
+      }
+
+      currentPMKPlan = { weeks, includeAdmins, roster, counts, pool };
+      renderPMKOutput();
+    }
+
+    function renderPMKOutput() {
+      if (!currentPMKPlan) return;
+      const { weeks, roster, counts, pool } = currentPMKPlan;
+      const zeroCount = pool.filter(t => (counts[t.id] || 0) === 0).length;
+
+      let html = `
+        <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-purple-900">
+          <div>
+            <strong>Status Liputan Giliran (${weeks} Minggu = ${weeks * 16} Slot):</strong>
+            ${zeroCount === 0
+              ? `✅ <strong>100% Guru Terlibat (${pool.length}/${pool.length} orang)</strong> — setiap guru bertugas sekurang-kurangnya 1 kali tanpa bertindih W1.`
+              : `⚠️ ${zeroCount} guru belum mendapat giliran. Sila tingkatkan tempoh kitaran minggu.`}
+          </div>
+        </div>
+      `;
+
+      // Papar Jadual Mingguan
+      html += `<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">`;
+      roster.forEach(wk => {
+        html += `
+          <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+            <div class="bg-purple-800 text-white px-4 py-2.5 font-bold text-xs flex justify-between">
+              <span>MINGGU ${wk.weekNo} — PMK TINGKATAN 1 (07:30 – 07:45 PAGI)</span>
+              <span>16 Slot</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="tt-table text-[11px]">
+                <thead class="bg-slate-100 text-slate-700">
+                  <tr>
+                    <th class="py-1.5 px-2">HARI</th>
+                    <th class="py-1.5">1 A</th>
+                    <th class="py-1.5">1 B</th>
+                    <th class="py-1.5">1 C</th>
+                    <th class="py-1.5">1 D</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${PMK_DAYS.map(d => `
+                    <tr>
+                      <td class="font-bold bg-slate-50 py-1.5 px-2 text-[10px]">${d}</td>
+                      ${wk.days[d].map(x => `<td class="p-1.5 text-[10px] leading-tight">${x.teacherName}</td>`).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      });
+      html += `</div>`;
+
+      // Jadual Semakan Penglibatan Semua Guru
+      html += `
+        <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3 bg-navy-800 text-white font-bold text-xs">
+            Semakan Penglibatan Semua Guru Dalam Kitaran ${weeks} Minggu PMK
+          </div>
+          <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+            ${pool.map((t, idx) => `
+              <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                <span class="truncate pr-2">${idx + 1}. ${t.name}</span>
+                <span class="shrink-0 px-2 py-0.5 rounded-full font-bold text-[10px] ${counts[t.id] > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+                  ${counts[t.id]}x
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('pmk-output-container').innerHTML = html;
+    }
+
+    // =========================================================================
+    // 11. FUNGSI CETAKAN RASMI A4 LANDSKAP
+    // =========================================================================
+    function buildPrintHeader(title, subtitle) {
+      return `
+        <div class="flex items-center justify-between border-b-2 border-navy-800 pb-2 mb-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 shrink-0">${getLogoHTML('w-12 h-12')}</div>
+            <div>
+              <div class="font-extrabold text-sm text-navy-900">SM SAINS ALAM SHAH (ASiS) — KUALA LUMPUR</div>
+              <div class="font-bold text-xs text-navy-800">${title}</div>
+              <div class="text-[10px] text-slate-500">${subtitle}</div>
+            </div>
+          </div>
+          <div class="text-right text-[10px] text-slate-500">
+            <div>Sistem Jadual Waktu Janaan ASiS</div>
+            <div>Dicetak pada: ${new Date().toLocaleDateString('ms-MY')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function triggerPrint(htmlContent) {
+      document.getElementById('print-area').innerHTML = htmlContent;
+      setTimeout(() => window.print(), 150);
+    }
+
+    function printSingleTeacher() {
+      const sel = document.getElementById('ind-teacher-select');
+      const t = teachers.find(x => x.id === sel.value) || teachers[0];
+      if (!t) return;
+      triggerPrint(`
+        <div class="print-page">
+          ${buildPrintHeader('JADUAL WAKTU INDIVIDU GURU — TAHUN 2027', 'Model Blok 50 Minit | Patuh SPI Bil. 9/2016 & KP2027')}
+          ${buildTeacherTimetableHTML(t, true)}
+        </div>
+      `);
+    }
+
+    function printAllTeachers() {
+      let pages = '';
+      for (let i = 0; i < teachers.length; i += 2) {
+        const pair = teachers.slice(i, i + 2);
+        pages += `
+          <div class="print-page">
+            ${buildPrintHeader('SALINAN CETAKAN JADUAL INDIVIDU GURU — TAHUN 2027', `Halaman ${Math.floor(i/2) + 1} | Model Blok 50 Minit`)}
+            ${pair.map(t => buildTeacherTimetableHTML(t, true)).join('')}
+          </div>
+        `;
+      }
+      triggerPrint(pages);
+    }
+
+    function printSingleClass() {
+      const cls = document.getElementById('cls-select').value || '1 A';
+      triggerPrint(`
+        <div class="print-page">
+          ${buildPrintHeader(`JADUAL WAKTU KELAS TINGKATAN ${cls} — TAHUN 2027`, 'Patuh SPI Bil. 9/2016 (KSSM) & KP2027 (Tingkatan 1)')}
+          ${buildClassTimetableHTML(cls, false)}
+        </div>
+      `);
+    }
+
+    function printAllClasses() {
+      const html = ALL_CLASSES.map(cls => `
+        <div class="print-page">
+          ${buildPrintHeader(`JADUAL WAKTU KELAS TINGKATAN ${cls} — TAHUN 2027`, 'Patuh SPI Bil. 9/2016 (KSSM) & KP2027 (Tingkatan 1)')}
+          ${buildClassTimetableHTML(cls, false)}
+        </div>
+      `).join('');
+      triggerPrint(html);
+    }
+
+    function printReliefSlip() {
+      if (!currentReliefPlan || currentReliefPlan.length === 0) {
+        showToast('Sila jana jadual relif terlebih dahulu sebelum mencetak.', 'error');
+        return;
+      }
+      const rows = currentReliefPlan.map((r, i) => `
+        <tr>
+          <td class="py-2 px-2">${i + 1}</td>
+          <td class="py-2 px-2 font-bold">W${r.pIdx + 1} (${r.timeStr})</td>
+          <td class="py-2 px-2 text-left">${r.absentName}</td>
+          <td class="py-2 px-2 font-bold">${r.slotVal}</td>
+          <td class="py-2 px-2 text-left font-bold">${r.assignedName}</td>
+          <td class="py-2 px-2"></td>
+        </tr>
+      `).join('');
+
+      triggerPrint(`
+        <div class="print-page">
+          ${buildPrintHeader('SLIP / JADUAL GURU RELIF HARIAN', `Tarikh: ${currentReliefMeta.date} (${currentReliefMeta.day}) | Sebab: ${currentReliefMeta.reason}`)}
+          <div class="text-xs mb-3"><strong>Guru Tidak Hadir:</strong> ${currentReliefMeta.absentNames.join(', ')}</div>
+          <table class="tt-table text-xs">
+            <thead>
+              <tr class="bg-navy-800 text-white">
+                <th class="py-2 w-10">Bil</th>
+                <th class="py-2">Waktu & Masa</th>
+                <th class="py-2">Guru Tidak Hadir</th>
+                <th class="py-2">MP & Kelas</th>
+                <th class="py-2">Guru Relif</th>
+                <th class="py-2 w-36">Tandatangan</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div class="mt-8 grid grid-cols-2 text-xs">
+            <div>Disediakan oleh: ___________________________<br/><strong>Guru Penolong Kanan Pentadbiran (GPK1)</strong></div>
+            <div class="text-right">Disahkan oleh: ___________________________<br/><strong>Pengetua SM Sains Alam Shah</strong></div>
+          </div>
+        </div>
+      `);
+    }
+
+    function printPMKRoster() {
+      if (!currentPMKPlan) generatePMKRotation();
+      const pages = currentPMKPlan.roster.map(wk => `
+        <div class="print-page">
+          ${buildPrintHeader(`JADUAL GILIRAN RELIF PMK TINGKATAN 1 — MINGGU ${wk.weekNo}`, 'Program Pembangunan Karakter (KP2027) | Selasa – Jumaat, 07:30 – 07:45 Pagi (15 Minit)')}
+          <table class="tt-table text-xs mt-3">
+            <thead>
+              <tr class="bg-purple-800 text-white">
+                <th class="py-2 px-3">HARI</th>
+                <th class="py-2">KELAS 1 A</th>
+                <th class="py-2">KELAS 1 B</th>
+                <th class="py-2">KELAS 1 C</th>
+                <th class="py-2">KELAS 1 D</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${PMK_DAYS.map(d => `
+                <tr>
+                  <td class="font-bold bg-slate-100 py-3 px-2">${d}</td>
+                  ${wk.days[d].map(x => `<td class="py-3 px-2 font-semibold">${x.teacherName}<div class="text-[9px] text-slate-400 mt-1">T/T: ____________</div></td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `).join('');
+      triggerPrint(pages);
+    }
+
+    // =========================================================================
+    // 12. INISIALISASI SISTEM
+    // =========================================================================
+    function refreshAllUI() {
+      populateTeacherDropdowns();
+      renderDashboard();
+      renderIndividualView();
+      renderClassView();
+      renderEditorClashBox();
+      renderEditorTimetable();
+      renderManageTeachersTable();
+      renderExcludedAdminBadges();
+      renderAbsentChecklist();
+      if (currentPMKPlan) generatePMKRotation();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderLogos();
+      populateClassDropdowns();
+
+      // Isi datalist mata pelajaran untuk modal suntingan
+      document.getElementById('subj-datalist').innerHTML = Object.keys(SUBJECT_NAMES)
+        .map(k => `<option value="${k}">${SUBJECT_NAMES[k]}</option>`).join('');
+
+      // Set tarikh hari ini untuk panel Relif
+      const today = new Date();
+      document.getElementById('relief-date-input').value = today.toISOString().slice(0, 10);
+      syncReliefDayFromDate();
+
+      refreshAllUI();
+    });
+  </script>
+</body>
+</html>
